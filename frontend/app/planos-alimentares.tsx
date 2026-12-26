@@ -1,7 +1,8 @@
+import { importBimester } from "../src/store/importBimester";
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Platform, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ContentContainer, PageHeader, PrimaryButton, StatusBadge } from "../src/components/DesignSystem";
 import { useResponsiveLayout } from "../src/responsive";
@@ -30,6 +31,7 @@ export default function FoodPlansScreen() {
   const [deleteTarget, setDeleteTarget] = useState<Plan | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const [importMessage, setImportMessage] = useState("");
   const load = useCallback(async () => {
     const [nextPlans, nextActive] = await Promise.all([listPlans(), getActivePlanId()]);
     setPlans(nextPlans);
@@ -60,6 +62,27 @@ export default function FoodPlansScreen() {
     <ScrollView contentContainerStyle={{ paddingTop: insets.top + spacing.lg, paddingBottom: spacing.xxxl }}>
       <ContentContainer maxWidth={1080} style={styles.content}>
         <PageHeader eyebrow="DIETA" title="Planos alimentares" description="Crie sua rotina, monte cada refeição com alimentos e receitas e acompanhe os macros antes de ativar." onBack={() => router.back()} action={<PrimaryButton icon="plus" label="Criar plano" onPress={() => setCreateOpen(true)} />} accent={areaColors.food} />
+        {Platform.OS === "web" && <>
+          <PrimaryButton icon="file-import" label="Importar Jan–Fev 2027" onPress={() => {
+            if (saving) return;
+            const picker = document.createElement("input");
+            picker.type = "file";
+            picker.accept = ".json";
+            picker.onchange = async () => {
+              const file = picker.files?.[0];
+              if (!file) return;
+              setSaving(true);
+              try {
+                setImportMessage(await importBimester(file));
+                await load();
+              } catch (error) {
+                setImportMessage(error instanceof Error ? error.message : "Erro ao importar plano.");
+              } finally { setSaving(false); }
+            };
+            picker.click();
+          }} />
+          {!!importMessage && <Text style={styles.label}>{importMessage}</Text>}
+        </>}
         <Text style={styles.sectionTitle}>Planos ativos</Text>
         {activePlans.length ? activePlans.map((plan) => <PlanRow key={plan.id} plan={plan} active={plan.id === activeId} onActivate={() => void activate(plan.id)} onEdit={() => router.push(`/editor/${plan.id}`)} onDuplicate={() => void duplicate(plan.id)} onArchive={() => void archive(plan.id)} onDelete={() => setDeleteTarget(plan)} />) : <EmptyPlans onCreate={() => setCreateOpen(true)} />}
         {archivedPlans.length ? <><Text style={styles.sectionTitle}>Arquivados</Text>{archivedPlans.map((plan) => <PlanRow key={plan.id} plan={plan} active={false} onActivate={() => void activate(plan.id)} onEdit={() => router.push(`/editor/${plan.id}`)} onDuplicate={() => void duplicate(plan.id)} onArchive={() => void archive(plan.id)} onDelete={() => setDeleteTarget(plan)} />)}</> : null}
