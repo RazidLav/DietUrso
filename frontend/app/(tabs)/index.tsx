@@ -17,7 +17,7 @@ import type { AchievementDefinition, GamificationSummary } from "../../src/gamif
 import type { HydrationSummary } from "../../src/hydration/types";
 import { createPlanConsumption, dayConsumedNutrients } from "../../src/nutrition/records";
 import { mealTimeForWeekday, resolveMealScheduleFocus, scheduledMealsForDate } from "../../src/nutrition/mealSchedule";
-import { inferredMealFocusTime, prioritizeCurrentTimelineItem, resolveCurrentTimelineId } from "../../src/home/timeline";
+import { visibleTimeline, inferredMealFocusTime, prioritizeCurrentTimelineItem, resolveCurrentTimelineId } from "../../src/home/timeline";
 import { addHydrationRecord, getHydrationSummary } from "../../src/store/hydrationStore";
 import { listFoodCatalog } from "../../src/store/nutritionStore";
 import { addConsumption, dayMacrosDefault, getActivePlan, getChosenOption, listConsumption, removeConsumptionForDayMeal } from "../../src/store/planStore";
@@ -45,6 +45,8 @@ type TimelineItem = {
   time: string;
   sortTime: string;
   focusTime?: string;
+  scheduledTime?: string;
+  inProgress?: boolean;
   minutes?: number;
   icon: string;
   accent: string;
@@ -80,16 +82,23 @@ export default function HomeScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [savingWater, setSavingWater] = useState(false);
   const [events, setEvents] = useState<AppEvent[]>([]);
+  const [expandedDate, expandDate] = useState<string | null>(null);
   const [clockNow, setClockNow] = useState(() => new Date());
   const loadId = useRef(0);
   const waterLock = useRef(false);
   const { appConfig } = useAppTheme();
 
   React.useEffect(() => subscribeCloudStatus((status) => setCloudReady(status.readyForData)), []);
-  React.useEffect(() => {
-    const timer = setInterval(() => setClockNow(new Date()), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  useFocusEffect(useCallback(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const now = new Date();
+      setClockNow(now);
+      timer = setTimeout(tick, 60_000 - now.getTime() % 60_000);
+    };
+    tick();
+    return () => clearTimeout(timer);
+  }, []));
 
   const load = useCallback(async () => {
     if (!getCloudStatus().readyForData) return;
@@ -246,6 +255,7 @@ export default function HomeScreen() {
           time: plannedTime || "Livre",
           sortTime: focusTime || "99:99",
           focusTime,
+          scheduledTime: plannedTime || undefined,
           icon: iconForMeal(meal.type),
           accent: mealColor(meal.type),
           completed: Boolean(entry && entry.status !== "skipped"),
@@ -264,6 +274,8 @@ export default function HomeScreen() {
           time: entry.planned.scheduledTime || "Livre",
           sortTime: `${baseTime}:000`,
           focusTime: entry.planned.scheduledTime,
+          scheduledTime: entry.planned.scheduledTime,
+          inProgress: entry.status === "in_progress",
           icon: ACTIVITY_ICONS[entry.planned.activityType],
           accent: ACTIVITY_COLORS[entry.planned.activityType],
           completed: entry.status === "completed",
@@ -282,6 +294,8 @@ export default function HomeScreen() {
               title: exercise.exerciseSnapshot.name,
               subtitle: `${entry.planned.name} · ${exercise.sets.length} ${exercise.sets.length === 1 ? "série" : "séries"}`,
               time: "Exercício",
+              scheduledTime: entry.planned.scheduledTime,
+              inProgress: entry.status === "in_progress",
               sortTime: `${baseTime}:${String(index + 1).padStart(3, "0")}`,
               icon: "dumbbell",
               accent: ACTIVITY_COLORS.strength,
@@ -293,16 +307,18 @@ export default function HomeScreen() {
       }),
     ].sort((a, b) => a.sortTime.localeCompare(b.sortTime));
   }
-  const timelineItems = buildTimeline(selectedDate, chosen, trainingEntries);
+  const fullDay = buildTimeline(selectedDate, chosen, trainingEntries);
+  const timelineItems = visibleTimeline(fullDay, clockNow);
+  const expanded = expandedDate === selectedDate;
   const browsing = agendaDate !== selectedDate;
   const activeAgenda = agenda?.date === agendaDate ? agenda : null;
-  const rows = !browsing ? timelineItems : activeAgenda ? buildTimeline(agendaDate, activeAgenda.options, dayEntries(activeAgenda.training, agendaDate)) : [];
+  const rows = !browsing ? (expanded ? fullDay : timelineItems) : activeAgenda ? buildTimeline(agendaDate, activeAgenda.options, dayEntries(activeAgenda.training, agendaDate)) : [];
   const date = localDate(agendaDate);
   const monday = addDays(agendaDate, -((date.getDay() + 6) % 7));
   const training = activeAgenda?.training ?? savedTraining;
   const preview = React.useMemo(() => training && materializePlans(training, monday, addDays(monday, 6)), [training, monday]);
   const month = date.toLocaleDateString("pt-BR", { month: "long" });
-  const chooseDay = (iso: string) => pickDate(iso === selectedDate ? null : iso);
+  const chooseDay = (iso: string) => { expandDate(null); pickDate(iso === selectedDate ? null : iso); };
   const currentTimelineId = resolveCurrentTimelineId(timelineItems, today, clockNow);
   const orderedTimelineItems = prioritizeCurrentTimelineItem(timelineItems, currentTimelineId);
 
@@ -334,7 +350,7 @@ export default function HomeScreen() {
             <View style={[styles.hero, stackHero && styles.heroStacked, desktop && styles.heroDesktop]} testID="home-main-highlight">
               <Pressable style={styles.heroCopy} onPress={() => router.push("/treinos")} accessibilityRole="button" testID="home-highlight-copy">
                 <View style={styles.featureTop}><Text style={styles.heroEyebrow}>PLANO DO DIA</Text><MaterialDesignIcons name="link-variant" size={17} color="#FFF8EE" /></View>
-                <Text style={styles.heroTitle}>{timelineItems.length ? `${timelineItems.length} atividades hoje` : "Monte sua rotina"}</Text>
+                <Text style={styles.heroTitle}>{fullDay.length ? `${fullDay.length} atividades hoje` : "Monte sua rotina"}</Text>
                 <View style={styles.featureSchedule}>
                   {orderedTimelineItems.slice(0, 2).map((item) => <View key={item.id} style={styles.featureScheduleRow}><View style={[styles.featureScheduleIcon, { backgroundColor: withAlpha("#FFFFFF", 0.18) }]}><MaterialDesignIcons name={item.icon as never} size={15} color="#FFF8EE" /></View><View style={{ flex: 1 }}><Text style={styles.featureScheduleTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.featureScheduleTime}>{item.time}</Text></View><View style={[styles.featureStatusDot, item.completed && styles.featureStatusDone]} /></View>)}
                   {!timelineItems.length ? <><View style={styles.featureEmptyLine} /><View style={[styles.featureEmptyLine, { width: "68%" }]} /></> : null}
@@ -384,10 +400,17 @@ export default function HomeScreen() {
               </View>
               <View style={styles.timelineList}>
                 <SectionTitle title={browsing ? formatShortDate(date) : "O que temos pra hoje"} action="Ver agenda" onPress={() => router.push("/treinos")} />
+                {!browsing && fullDay.length > timelineItems.length && (
+                  <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
+                    style={{ minHeight: 44, justifyContent: "center", alignSelf: "flex-start" }}
+                    onPress={() => expandDate(expanded ? null : selectedDate)}>
+                    <Text style={styles.sectionAction}>{expanded ? "Voltar ao horário atual" : "Ver dia completo"}</Text>
+                  </Pressable>
+                )}
                 {browsing && agendaError === agendaDate ? <ErrorCard message="Não foi possível abrir este dia." onRetry={load} /> :
                   (loading || (browsing && !activeAgenda)) ? <SkeletonCard height={220} /> :
                   rows.length ? rows.map((item, index) => <TimelineRow key={item.id} item={item} current={!browsing && item.id === currentTimelineId} first={index === 0} last={index === rows.length - 1} />) :
-                  <View style={styles.timelineEmpty}><Text style={styles.timelineEmptyTitle}>Seu dia está livre</Text>
+                  <View style={styles.timelineEmpty}><Text style={[styles.timelineEmptyTitle, { flex: 1 }]}>{!browsing && fullDay.length ? "Não há mais atividades previstas para hoje." : "Seu dia está livre"}</Text>
                     <Pressable accessibilityRole="button" accessibilityLabel="Adicionar treino" style={styles.compactAdd} onPress={() => router.push(`/treino-novo?date=${agendaDate}` as never)}><MaterialDesignIcons name="plus" size={18} color={colors.onBrandPrimary} /></Pressable>
                   </View>}
               </View>

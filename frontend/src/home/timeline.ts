@@ -62,3 +62,14 @@ function parseTime(value?: string) {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value ?? "");
   return match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
 }
+
+// Only explicit times expire. A meal's inferred focus time is for ordering only.
+export function visibleTimeline<T extends { scheduledTime?: string; inProgress?: boolean }>(
+  items: T[], now: Date,
+): T[] {
+  const cutoff = now.getHours() * 60 + now.getMinutes() - 20;
+  return items.filter(item => {
+    const start = parseTime(item.scheduledTime);
+    return item.inProgress || start == null || start >= cutoff;
+  });
+}

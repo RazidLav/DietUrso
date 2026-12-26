@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { inferredMealFocusTime, prioritizeCurrentTimelineItem, resolveCurrentTimelineId } from "../src/home/timeline";
+import { visibleTimeline, inferredMealFocusTime, prioritizeCurrentTimelineItem, resolveCurrentTimelineId } from "../src/home/timeline";
 
 test("Home infere faixas coerentes sem alterar o horário salvo da refeição", () => {
   assert.equal(inferredMealFocusTime("cafe"), "08:00");
@@ -34,4 +34,18 @@ test("AGORA vira a primeira linha e o restante continua em ordem circular", () =
   const items = [{ id: "cafe" }, { id: "almoco" }, { id: "lanche" }, { id: "jantar" }];
   assert.deepEqual(prioritizeCurrentTimelineItem(items, "lanche").map((item) => item.id), ["lanche", "jantar", "cafe", "almoco"]);
   assert.deepEqual(prioritizeCurrentTimelineItem(items, undefined), items);
+});
+
+test("às 16h a agenda começa às 15h40 e avança a cada minuto", () => {
+  const items = ["15:39", "15:40", "15:41", "23:59"].map(scheduledTime => ({ scheduledTime }));
+  assert.deepEqual(visibleTimeline(items, new Date(2027, 0, 1, 16, 0, 59)), items.slice(1));
+  assert.deepEqual(visibleTimeline(items, new Date(2027, 0, 1, 16, 1)), items.slice(2));
+  assert.deepEqual(visibleTimeline(items, new Date(2027, 0, 2, 0, 0)), items);
+  assert.deepEqual(visibleTimeline(items.slice(0, 3), new Date(2027, 0, 1, 23, 0)), []);
+});
+
+test("mantém itens livres e treino em andamento com seus exercícios", () => {
+  const items = [{ scheduledTime: "08:00" }, { scheduledTime: "08:00", inProgress: true },
+    { scheduledTime: "08:00", inProgress: true }, { focusTime: "07:00" }];
+  assert.deepEqual(visibleTimeline(items, new Date(2027, 0, 1, 16)), items.slice(1));
 });

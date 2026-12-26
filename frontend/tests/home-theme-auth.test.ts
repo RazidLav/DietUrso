@@ -106,7 +106,7 @@ test("Home organiza o dia em destaques, progresso e linha do tempo acionável", 
   assert.match(home, /resolveCurrentTimelineId\(timelineItems, today, clockNow\)/);
   assert.match(home, /prioritizeCurrentTimelineItem\(timelineItems, currentTimelineId\)/);
   assert.match(home, /exercise\.exerciseSnapshot\.name/);
-  assert.match(home, /setInterval\(\(\) => setClockNow\(new Date\(\)\), 30_000\)/);
+  assert.ok(home.includes("setTimeout(tick, 60_000 - now.getTime() % 60_000)"));
   assert.doesNotMatch(home, /Refeições do dia/);
 });
 
