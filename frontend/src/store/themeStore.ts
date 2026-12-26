@@ -1,12 +1,12 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { ThemePreference } from "../theme";
+import { themeKeys, type ThemePreference } from "../theme";
 import { THEME_PREFERENCE_KEY } from "./storageKeys";
 
 const listeners = new Set<(theme: ThemePreference) => void>();
-let cachedTheme: ThemePreference = typeof document !== "undefined" && document.documentElement.dataset.ursoTheme === "gratiluz" ? "gratiluz" : "emo";
+let cachedTheme = sanitizeThemePreference(typeof document !== "undefined" ? document.documentElement.dataset.ursoTheme : null);
 
 export function sanitizeThemePreference(value: unknown): ThemePreference {
-  return value === "gratiluz" ? "gratiluz" : "emo";
+  return themeKeys.find(key => key === value) ?? "emo";
 }
 
 export function getCachedThemePreference() {

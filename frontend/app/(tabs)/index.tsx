@@ -26,7 +26,7 @@ import { getTrainingState, prepareTrainingRange } from "../../src/store/training
 import { addDays, dayEntries, materializePlans } from "../../src/training/calculations";
 import { ACTIVITY_COLORS, ACTIVITY_ICONS, ACTIVITY_LABELS } from "../../src/training/catalog";
 import type { TrainingDayEntry, TrainingState } from "../../src/training/types";
-import { areaColors, breakpoints, colors, layout, radius, spacing, withAlpha } from "../../src/theme";
+import { areaColors, breakpoints, colors, flatColors, layout, radius, spacing, withAlpha } from "../../src/theme";
 import type { ConsumptionEntry, Plan } from "../../src/types/plan";
 import { todayISO } from "../../src/utils/date";
 import { FLOATING_TAB_HEIGHT, FLOATING_TAB_MARGIN } from "./_layout";
@@ -552,7 +552,7 @@ const styles = StyleSheet.create({
   hero: { minHeight: 228, flexDirection: "row", alignItems: "stretch", gap: spacing.sm },
   heroStacked: { flexDirection: "column", minHeight: 390 },
   heroDesktop: { minHeight: 236 },
-  heroCopy: { flex: 1.05, minWidth: 0, overflow: "hidden", borderRadius: radius.xl, backgroundColor: "#E95722", padding: spacing.lg },
+  heroCopy: { flex: 1.05, minWidth: 0, overflow: "hidden", borderRadius: radius.xl, backgroundColor: flatColors.hero, padding: spacing.lg },
   featureTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.sm },
   heroEyebrow: { color: "#FFF8EE", fontSize: 10, fontWeight: "900", letterSpacing: 0.7 },
   heroTitle: { maxWidth: "100%", color: "#FFFFFF", fontSize: 22, lineHeight: 25, fontWeight: "900", letterSpacing: -0.6, marginTop: spacing.sm },
@@ -564,7 +564,7 @@ const styles = StyleSheet.create({
   featureStatusDot: { width: 12, height: 12, borderRadius: radius.pill, borderWidth: 2, borderColor: "rgba(255,255,255,0.78)" },
   featureStatusDone: { backgroundColor: "#FFFFFF" },
   featureEmptyLine: { width: "88%", height: 12, borderRadius: radius.pill, backgroundColor: "rgba(255,255,255,0.18)" },
-  heroArtwork: { flex: 0.95, minWidth: 0, overflow: "hidden", borderRadius: radius.xl, backgroundColor: "#AFC2FF", padding: spacing.lg },
+  heroArtwork: { flex: 0.95, minWidth: 0, overflow: "hidden", borderRadius: radius.xl, backgroundColor: flatColors.lavender, padding: spacing.lg },
   heroMascot: { width: 66, height: 58, alignSelf: "flex-end", marginTop: -10, marginRight: -8, marginBottom: -16 },
   moveDate: { color: "rgba(15,20,39,0.62)", fontSize: 9, fontWeight: "700" },
   moveEyebrow: { color: "#17203B", fontSize: 9, fontWeight: "900", letterSpacing: 0.5, marginTop: spacing.sm },

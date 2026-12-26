@@ -1,3 +1,4 @@
+import { accentInk } from "../theme";
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import React, { useState } from "react";
 import {
@@ -24,7 +25,7 @@ export function PageHeader({ eyebrow, title, description, onBack, action, accent
   return <View style={[styles.pageHeader, isPhone && styles.pageHeaderPhone]}>
     {onBack ? <IconButton icon="arrow-left" label="Voltar" onPress={onBack} /> : null}
     <View style={styles.headerCopy}>
-      {eyebrow ? <View style={[styles.eyebrowPill, { backgroundColor: withAlpha(accent, 0.14) }]}><View style={[styles.eyebrowDot, { backgroundColor: accent }]} /><Text style={[styles.eyebrow, { color: accent }]}>{eyebrow}</Text></View> : null}
+      {eyebrow ? <View style={[styles.eyebrowPill, { backgroundColor: withAlpha(accent, 0.14) }]}><View style={[styles.eyebrowDot, { backgroundColor: accent }]} /><Text style={[styles.eyebrow, { color: accentInk(accent) }]}>{eyebrow}</Text></View> : null}
       <Text accessibilityRole="header" style={styles.pageTitle}>{title}</Text>
       {description ? <Text style={styles.pageDescription}>{description}</Text> : null}
     </View>
@@ -59,8 +60,8 @@ export function CompactCard({ children, onPress, selected, style, accessibilityL
 }
 
 export function SummaryCard({ label, value, hint, icon, accent = colors.brandPrimary, style, compact = false }: { label: string; value: string; hint?: string; icon?: string; accent?: string; style?: StyleProp<ViewStyle>; compact?: boolean }) {
-  return <View style={[styles.summaryCard, compact && styles.summaryCardCompact, style]}>
-    <View style={styles.summaryTop}>{icon ? <View style={[styles.summaryIcon, compact && styles.summaryIconCompact, { backgroundColor: withAlpha(accent, 0.16) }]}><MaterialDesignIcons name={icon as never} size={compact ? 15 : 18} color={accent} /></View> : null}<Text numberOfLines={1} style={[styles.summaryLabel, compact && styles.summaryLabelCompact]}>{label}</Text></View>
+  return <View style={[styles.summaryCard, { backgroundColor: withAlpha(accent, 0.095) }, compact && styles.summaryCardCompact, style]}>
+    <View style={styles.summaryTop}>{icon ? <View style={[styles.summaryIcon, compact && styles.summaryIconCompact, { backgroundColor: withAlpha(accent, 0.16) }]}><MaterialDesignIcons name={icon as never} size={compact ? 15 : 18} color={accentInk(accent)} /></View> : null}<Text numberOfLines={1} style={[styles.summaryLabel, compact && styles.summaryLabelCompact]}>{label}</Text></View>
     <Text style={[styles.summaryValue, compact && styles.summaryValueCompact]}>{value}</Text>
     {hint ? <Text style={styles.summaryHint}>{hint}</Text> : null}
   </View>;
@@ -127,7 +128,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.onSurface, fontSize: typeScale.sectionTitle.fontSize, lineHeight: typeScale.sectionTitle.lineHeight, fontWeight: "850" as never },
   sectionDescription: { color: colors.onSurfaceTertiary, fontSize: typeScale.secondary.fontSize, lineHeight: typeScale.secondary.lineHeight, marginTop: 2 },
   grid: { flexDirection: "row", flexWrap: "wrap", alignItems: "stretch" },
-  compactCard: { minHeight: 64, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.surfaceSecondary, overflow: "hidden" },
+  compactCard: { minHeight: 64, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surfaceSecondary, overflow: "hidden" },
   compactCardSelected: { backgroundColor: withAlpha(colors.brandPrimary, 0.16), borderWidth: 2, borderColor: withAlpha(colors.brandPrimary, 0.7) },
   surfaceCard: { padding: spacing.lg, borderRadius: radius.md, position: "relative", backgroundColor: colors.surfaceSecondary, overflow: "hidden" },
   surfaceAccent: { position: "absolute", left: 0, top: spacing.md, bottom: spacing.md, width: 4, borderTopRightRadius: radius.pill, borderBottomRightRadius: radius.pill },

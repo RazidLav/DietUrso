@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 import { ActivityIndicator, AppState, Platform, StatusBar, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { colors } from "../src/theme";
+import { colors, isDarkTheme } from "../src/theme";
 import { useEffect, useState } from "react";
 import { ensureSeed } from "../src/store/planStore";
 import { initializeCloudSync, syncCloudNow } from "../src/cloud/cloudSync";
@@ -96,5 +96,5 @@ export default function RootLayout() {
 
 function ThemedStatusBar() {
   const { preference, palette } = useAppTheme();
-  return <StatusBar barStyle={preference === "emo" ? "light-content" : "dark-content"} backgroundColor={palette.surface} />;
+  return <StatusBar barStyle={isDarkTheme(preference) ? "light-content" : "dark-content"} backgroundColor={palette.surface} />;
 }

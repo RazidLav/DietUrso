@@ -23,9 +23,9 @@
       (function () {
         try {
           var savedTheme = localStorage.getItem("urso:themePreference");
-          var theme = savedTheme === "gratiluz" ? "gratiluz" : "emo";
+          var theme = ["emo","gratiluz","colorido","nebulosa","neon","pastel","oceano","terracota"].includes(savedTheme) ? savedTheme : "emo";
           document.documentElement.dataset.ursoTheme = theme;
-          document.documentElement.style.colorScheme = theme === "emo" ? "dark" : "light";
+          document.documentElement.style.colorScheme = ["emo","nebulosa","neon","oceano"].includes(theme) ? "dark" : "light";
         } catch (error) {
           document.documentElement.dataset.ursoTheme = "emo";
         }

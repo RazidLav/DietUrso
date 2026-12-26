@@ -9,7 +9,7 @@ import {
 } from "../src/cloud/cloudSync";
 import { authErrorMessage, normalizeEmail } from "../src/cloud/authFlow";
 import { completeOnboarding } from "../src/store/onboardingStore";
-import { colors, flatColors, radius, spacing, withAlpha } from "../src/theme";
+import { themeKeys, themeNames, themePalettes, colors, flatColors, radius, spacing, withAlpha } from "../src/theme";
 import { useAppTheme } from "../src/components/ThemeProvider";
 import { useResponsiveLayout } from "../src/responsive";
 
@@ -93,7 +93,7 @@ export default function AccountScreen() {
           <View style={styles.panelTop}>
             <View style={styles.panelHeading}><Text style={styles.eyebrow}>CONTA URSOFIT</Text><Text style={styles.title}>{title}</Text></View>
             <View style={styles.themeToggle}>
-              {(["emo", "gratiluz"] as const).map((theme) => <Pressable key={theme} accessibilityRole="radio" accessibilityState={{ checked: preference === theme }} accessibilityLabel={`Tema ${theme === "emo" ? "Emo" : "Gratiluz"}`} onPress={() => void setPreference(theme)} style={[styles.themeButton, preference === theme && styles.themeButtonActive]} testID={`auth-theme-${theme}`}><MaterialDesignIcons name={theme === "emo" ? "weather-night" : "white-balance-sunny"} size={16} color={preference === theme ? colors.onBrandPrimary : colors.onSurfaceTertiary} /></Pressable>)}
+              {themeKeys.map((theme) => <Pressable key={theme} accessibilityRole="radio" accessibilityState={{ checked: preference === theme }} accessibilityLabel={`Tema ${themeNames[theme]}`} onPress={() => void setPreference(theme)} style={[styles.themeButton, preference === theme && styles.themeButtonActive]} testID={`auth-theme-${theme}`}><View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: themePalettes[theme].brandPrimary, backgroundColor: themePalettes[theme].surface }} /><Text style={{ fontSize: 12, color: preference === theme ? colors.onBrandPrimary : colors.onSurface }}>{themeNames[theme]}</Text></Pressable>)}
             </View>
           </View>
           <Text style={styles.description}>{description}</Text>
@@ -162,13 +162,13 @@ const styles = StyleSheet.create({
   visualText: { maxWidth: 430, color: colors.onSurfaceTertiary, fontSize: 14, lineHeight: 21, textAlign: "center", marginTop: spacing.sm },
   panel: { flex: 1, width: "100%", maxWidth: 520, alignSelf: "center", gap: spacing.lg, paddingVertical: spacing.lg },
   panelDesktop: { justifyContent: "center", paddingHorizontal: spacing.xl },
-  panelTop: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
-  panelHeading: { flex: 1, minWidth: 0 },
+  panelTop: { flexDirection: "column", alignItems: "flex-start", gap: spacing.md },
+  panelHeading: { width: "100%", minWidth: 0 },
   eyebrow: { color: colors.brandPrimary, fontSize: 10, fontWeight: "900", letterSpacing: 1.5 },
   title: { color: colors.onSurface, fontSize: 30, lineHeight: 36, fontWeight: "900", letterSpacing: -0.7, marginTop: 4 },
   description: { color: colors.onSurfaceTertiary, fontSize: 13, lineHeight: 20, marginTop: -spacing.sm },
-  themeToggle: { marginLeft: "auto", flexDirection: "row", padding: 3, backgroundColor: colors.surfaceTertiary, borderRadius: radius.pill },
-  themeButton: { width: 36, height: 34, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
+  themeToggle: { width: "100%", flexWrap: "wrap", flexDirection: "row", padding: 3, backgroundColor: colors.surfaceTertiary, borderRadius: radius.lg },
+  themeButton: { flexBasis: "46%", flexGrow: 1, flexDirection: "row", gap: 6, minHeight: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
   themeButtonActive: { backgroundColor: colors.brandPrimary },
   form: { width: "100%", gap: spacing.md },
   segmented: { flexDirection: "row", backgroundColor: colors.surfaceTertiary, borderRadius: radius.pill, padding: 4 },

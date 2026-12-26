@@ -2,13 +2,17 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { sanitizeThemePreference } from "../src/store/themeStore";
-import { themeCssVariables, themePalettes, withAlpha } from "../src/theme";
+import { themeKeys, themeNames, themeCssVariables, themePalettes, withAlpha } from "../src/theme";
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
-test("Emo e Gratiluz expõem o mesmo conjunto de tokens semânticos", () => {
+test("Todos os temas expõem o mesmo conjunto de tokens semânticos", () => {
   assert.deepEqual(Object.keys(themePalettes.emo).sort(), Object.keys(themePalettes.gratiluz).sort());
-  for (const theme of ["emo", "gratiluz"] as const) {
+  assert.equal(themeKeys.length, 8);
+  for (const theme of themeKeys) {
+    assert.equal(sanitizeThemePreference(theme), theme);
+    assert.ok(themeNames[theme]);
+    assert.deepEqual(Object.keys(themePalettes[theme]).sort(), Object.keys(themePalettes.emo).sort());
     const variables = themeCssVariables(theme);
     assert.equal(variables["--uf-surface"], themePalettes[theme].surface);
     assert.equal(variables["--uf-brand-primary"], themePalettes[theme].brandPrimary);
@@ -115,6 +119,37 @@ test("Aparência oferece seleção acessível dos dois temas", () => {
   assert.match(settings, /appearance-settings/);
   assert.match(settings, /theme-choice-\$\{theme\}/);
   assert.match(settings, /accessibilityRole="radio"/);
-  assert.match(settings, /Emo/);
-  assert.match(settings, /Gratiluz/);
+  assert.equal(themeNames.emo, "Emo");
+  assert.equal(themeNames.gratiluz, "Gratiluz");
+  assert.match(settings, /themeKeys.map/);
+});
+
+test("A primeira pintura usa as mesmas cores e temas do app", () => {
+  const css = source("public/global.css");
+  for (const key of themeKeys) {
+    const block = css.split(':root[data-urso-theme="' + key + '"] {')[1].split("}")[0];
+    for (const [name, value] of Object.entries(themeCssVariables(key))) {
+      assert.ok(block.includes(name + ": " + value + ";"), key + " " + name);
+    }
+    for (const path of ["public/index.html", "app/+html.tsx"]) {
+      assert.ok(source(path).includes(JSON.stringify(themeKeys)));
+    }
+  }
+});
+
+test("Texto e botões principais mantêm contraste nos oito temas", () => {
+  const light = (hex: string) => {
+    const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map(n => n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  };
+  for (const key of themeKeys) {
+    const p = themePalettes[key];
+    for (const [bg, fg] of [[p.surface, p.onSurface], [p.surfaceSecondary, p.onSurfaceSecondary],
+      [p.surface, p.onSurfaceTertiary], [p.brandPrimary, p.onBrandPrimary], [p.brandSecondary, p.onBrandSecondary],
+      [p.brandTertiary, p.onBrandTertiary]]) {
+      const a = light(bg), b = light(fg);
+      assert.ok((Math.max(a,b)+0.05)/(Math.min(a,b)+0.05) >= 4.5, key + " " + bg + " " + fg);
+    }
+  }
 });

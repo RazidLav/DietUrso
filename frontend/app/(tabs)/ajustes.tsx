@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
-import { colors, withAlpha, radius, spacing, themePalettes, type ThemePreference } from "../../src/theme";
+import { colors, withAlpha, radius, spacing, themeKeys, themeNames, themeArtwork, isDarkTheme, themePalettes, type ThemePreference } from "../../src/theme";
 import { FLOATING_TAB_HEIGHT, FLOATING_TAB_MARGIN } from "./_layout";
 import CloudSyncCard from "../../src/components/CloudSyncCard";
 import { useAppTheme } from "../../src/components/ThemeProvider";
@@ -32,10 +32,10 @@ export default function AjustesScreen() {
         <View style={styles.appearance} testID="appearance-settings">
           <View style={styles.appearanceHeader}>
             <View style={styles.appearanceIcon}><MaterialDesignIcons name="palette-outline" size={21} color={colors.brandPrimary} /></View>
-            <View style={{ flex: 1 }}><Text style={styles.statsTitle}>Aparência</Text><Text style={styles.statsDesc}>Escolha o clima da sua caverna.</Text></View>
+            <View style={{ flex: 1 }}><Text style={styles.statsTitle}>Aparência</Text><Text style={styles.statsDesc}>Escolha uma das oito paletas.</Text></View>
           </View>
           <View style={styles.themeGrid} accessibilityRole="radiogroup" accessibilityLabel="Tema do aplicativo">
-            {(["emo", "gratiluz"] as ThemePreference[]).map((theme) => <ThemeChoice key={theme} theme={theme} selected={preference === theme} onPress={() => void setPreference(theme)} />)}
+            {themeKeys.map((theme) => <ThemeChoice key={theme} theme={theme} selected={preference === theme} onPress={() => void setPreference(theme)} />)}
           </View>
           <Text style={styles.themeSyncHint}>A escolha é aplicada agora, salva neste aparelho e sincronizada com sua conta.</Text>
         </View>
@@ -76,17 +76,18 @@ function Setting({ icon, title, hint, path, danger }: {
 
 function ThemeChoice({ theme, selected, onPress }: { theme: ThemePreference; selected: boolean; onPress: () => void }) {
   const palette = themePalettes[theme];
-  const label = theme === "emo" ? "Emo" : "Gratiluz";
+  const label = themeNames[theme];
+  const art = themeArtwork[theme];
   return (
     <Pressable accessibilityRole="radio" accessibilityState={{ checked: selected }} accessibilityLabel={`Usar tema ${label}`} onPress={onPress} style={[styles.themeChoice, selected && styles.themeChoiceSelected]} testID={`theme-choice-${theme}`}>
       <View style={[styles.themePreview, { backgroundColor: palette.surface, borderColor: palette.borderStrong }]}>
-        <View style={[styles.previewRail, { backgroundColor: palette.surfaceSecondary }]} />
+        <View style={[styles.previewRail, { backgroundColor: palette.brandPrimary }]} />
         <View style={styles.previewContent}>
-          <View style={[styles.previewHero, { backgroundColor: palette.brandPrimary }]} />
-          <View style={styles.previewRows}><View style={[styles.previewCard, { backgroundColor: palette.surfaceSecondary }]} /><View style={[styles.previewCard, { backgroundColor: palette.surfaceTertiary }]} /></View>
+          <View style={[styles.previewHero, { backgroundColor: art.hero }]} />
+          <View style={styles.previewRows}><View style={[styles.previewCard, { backgroundColor: art.lavender }]} /><View style={[styles.previewCard, { backgroundColor: art.aqua }]} /></View>
         </View>
       </View>
-      <View style={styles.themeChoiceLabel}><MaterialDesignIcons name={theme === "emo" ? "weather-night" : "white-balance-sunny"} size={17} color={selected ? colors.brandPrimary : colors.onSurfaceTertiary} /><Text style={[styles.themeChoiceText, selected && styles.themeChoiceTextSelected]}>{label}</Text>{selected ? <MaterialDesignIcons name="check-circle" size={17} color={colors.brandPrimary} /> : null}</View>
+      <View style={styles.themeChoiceLabel}><MaterialDesignIcons name={isDarkTheme(theme) ? "weather-night" : "white-balance-sunny"} size={17} color={selected ? colors.brandPrimary : colors.onSurfaceTertiary} /><Text style={[styles.themeChoiceText, selected && styles.themeChoiceTextSelected]}>{label}</Text>{selected ? <MaterialDesignIcons name="check-circle" size={17} color={colors.brandPrimary} /> : null}</View>
     </Pressable>
   );
 }
@@ -167,8 +168,8 @@ const styles = StyleSheet.create({
   appearance: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border },
   appearanceHeader: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   appearanceIcon: { width: 44, height: 44, borderRadius: radius.md, alignItems: "center", justifyContent: "center", backgroundColor: withAlpha(colors.brandPrimary, 0.13) },
-  themeGrid: { flexDirection: "row", gap: spacing.sm },
-  themeChoice: { flex: 1, minWidth: 0, gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
+  themeGrid: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
+  themeChoice: { flexBasis: "47%", flexGrow: 1, minWidth: 0, gap: spacing.sm, padding: spacing.sm, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border },
   themeChoiceSelected: { borderColor: colors.brandPrimary, backgroundColor: withAlpha(colors.brandPrimary, 0.06) },
   themePreview: { height: 92, flexDirection: "row", overflow: "hidden", borderRadius: radius.sm, borderWidth: 1, padding: 7, gap: 6 },
   previewRail: { width: 15, borderRadius: 5 },

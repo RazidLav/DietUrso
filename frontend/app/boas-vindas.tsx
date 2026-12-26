@@ -2,7 +2,7 @@ import MaterialDesignIcons from "@react-native-vector-icons/material-design-icon
 import { useRouter } from "expo-router";
 import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { completeOnboarding } from "../src/store/onboardingStore";
-import { colors, flatColors, radius, spacing, withAlpha } from "../src/theme";
+import { themeKeys, themeNames, themePalettes, colors, flatColors, radius, spacing, withAlpha } from "../src/theme";
 import { useAppTheme } from "../src/components/ThemeProvider";
 import { useResponsiveLayout } from "../src/responsive";
 
@@ -37,18 +37,18 @@ export default function WelcomeScreen() {
 
         <View style={[styles.contentPanel, desktop && styles.contentPanelDesktop]}>
           <View style={styles.themeToggle} accessibilityRole="radiogroup" accessibilityLabel="Tema visual">
-            {(["emo", "gratiluz"] as const).map((theme) => (
+            {themeKeys.map((theme) => (
               <Pressable
                 key={theme}
                 accessibilityRole="radio"
                 accessibilityState={{ checked: preference === theme }}
-                accessibilityLabel={`Usar tema ${theme === "emo" ? "Emo" : "Gratiluz"}`}
+                accessibilityLabel={`Usar tema ${themeNames[theme]}`}
                 onPress={() => void setPreference(theme)}
                 style={[styles.themeOption, preference === theme && styles.themeOptionActive]}
                 testID={`welcome-theme-${theme}`}
               >
-                <MaterialDesignIcons name={theme === "emo" ? "weather-night" : "white-balance-sunny"} size={16} color={preference === theme ? colors.onBrandPrimary : colors.onSurfaceTertiary} />
-                <Text style={[styles.themeText, preference === theme && styles.themeTextActive]}>{theme === "emo" ? "Emo" : "Gratiluz"}</Text>
+                <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: themePalettes[theme].brandPrimary, backgroundColor: themePalettes[theme].surface }} />
+                <Text style={[styles.themeText, preference === theme && styles.themeTextActive]}>{themeNames[theme]}</Text>
               </Pressable>
             ))}
           </View>
@@ -106,8 +106,8 @@ const styles = StyleSheet.create({
   visualBadgeText: { color: colors.onBrandPrimary, fontSize: 9, fontWeight: "900", letterSpacing: 1.1 },
   contentPanel: { flex: 1, marginTop: -28, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: colors.surface, padding: spacing.xl, gap: spacing.xl },
   contentPanelDesktop: { maxWidth: 510, marginTop: 0, borderRadius: 36, justifyContent: "center", paddingHorizontal: spacing.xxl, backgroundColor: colors.surfaceSecondary },
-  themeToggle: { alignSelf: "flex-end", flexDirection: "row", padding: 4, borderRadius: radius.pill, backgroundColor: colors.surfaceTertiary },
-  themeOption: { minHeight: 36, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: spacing.md, borderRadius: radius.pill },
+  themeToggle: { flexWrap: "wrap", flexDirection: "row", padding: 4, borderRadius: radius.lg, backgroundColor: colors.surfaceTertiary },
+  themeOption: { flexGrow: 1, flexBasis: "46%", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: spacing.md, borderRadius: radius.pill },
   themeOptionActive: { backgroundColor: colors.brandPrimary },
   themeText: { color: colors.onSurfaceTertiary, fontSize: 11, fontWeight: "800" },
   themeTextActive: { color: colors.onBrandPrimary },

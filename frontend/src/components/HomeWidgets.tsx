@@ -2,7 +2,7 @@ import MaterialDesignIcons from "@react-native-vector-icons/material-design-icon
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAppTheme } from "./ThemeProvider";
-import { withAlpha } from "../theme";
+import { isDarkTheme, withAlpha } from "../theme";
 import { addDays, localDate } from "../training/calculations";
 import type { TrainingState } from "../training/types";
 import type { GamificationSummary } from "../gamification/types";
@@ -67,7 +67,7 @@ function WeekChart({ values, color, line }: { values: number[]; color: string; l
 
 export default function HomeWidgets(props: Props) {
   const { palette, preference } = useAppTheme();
-  const dark = preference === "emo";
+  const dark = isDarkTheme(preference);
   const { date, training, water, game, goal } = props;
   const { minutes, trophies } = React.useMemo(() => {
     const dates = Array.from({ length: 7 }, (_, i) => addDays(date, i - 6));
@@ -85,7 +85,7 @@ export default function HomeWidgets(props: Props) {
     value: string, unit: string, hint: string, color: string, chart: React.ReactNode) {
     const active = props.selected === key;
     const failed = !!props.errors[key];
-    return <View style={[styles.tile, { backgroundColor: withAlpha(color, dark ? 0.115 : 0.075),
+    return <View style={[styles.tile, { backgroundColor: withAlpha(color, dark ? 0.115 : preference === "pastel" ? 0.12 : 0.075),
       borderColor: active ? color : "transparent" }]}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: active }}
         accessibilityLabel={failed ? title + " indisponível" : [title, value, unit, hint].join(" ")}
@@ -112,10 +112,17 @@ export default function HomeWidgets(props: Props) {
     </View>;
   }
 
-  const fire = dark ? "#FF8658" : "#C44716";
-  const blue = dark ? "#48C8FA" : "#0079AC";
-  const amber = dark ? "#FFC354" : "#A85E00";
-  const green = dark ? "#78D898" : "#218149";
+  const accents = {
+    emo: ["#FF8658","#48C8FA","#FFC354","#78D898"],
+    gratiluz: ["#C44716","#0079AC","#A85E00","#218149"],
+    colorido: ["#DA4028","#0072AC","#7D38C6","#08745F"],
+    nebulosa: ["#F0A2EB","#80C8FF","#C4A3FF","#9EADFF"],
+    neon: ["#C3FA5B","#4DEDD6","#39FF79","#A0EDB8"],
+    pastel: ["#AC4559","#4468AC","#88609E","#287867"],
+    oceano: ["#FFAD82","#69CCFF","#4CE0DE","#82E6BE"],
+    terracota: ["#A83C24","#346A65","#975516","#646A28"],
+  };
+  const [fire, blue, amber, green] = accents[preference];
   return <View style={styles.grid} testID="home-widgets">
     <View style={styles.row}>
       {tile("diet", "Calorias", "fire", number(props.kcal), "kcal", goal ? "Meta de " + number(goal) + " kcal" : "Sem meta", fire,

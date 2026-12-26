@@ -2,7 +2,7 @@ import MaterialDesignIcons from "@react-native-vector-icons/material-design-icon
 import React, { useState } from "react";
 import { Modal, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors, radius, spacing, typeScale, withAlpha } from "../theme";
+import { accentInk, colors, radius, spacing, typeScale, withAlpha } from "../theme";
 import type { ProgressiveAction } from "./ProgressiveUI";
 
 export function AreaDashboardHeader({
@@ -45,7 +45,7 @@ export function AreaDashboardHeader({
       </View>
       <View style={styles.headerActions}>
         {onSettings ? <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} style={[styles.roundButton, cover && styles.coverButton]} testID={settingsTestID}><MaterialDesignIcons name={settingsIcon as never} size={23} color={ink} /></Pressable> : null}
-        {actions.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar em ${title}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[styles.roundButton, { backgroundColor: accent }]} testID="area-dashboard-add"><MaterialDesignIcons name="plus" size={27} color={colors.onBrandPrimary} /></Pressable> : null}
+        {actions.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar em ${title}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[styles.roundButton, { backgroundColor: accent }]} testID="area-dashboard-add"><MaterialDesignIcons name="plus" size={27} color="#151721" /></Pressable> : null}
       </View>
     </View>
 
@@ -84,8 +84,8 @@ export function DashboardTile({
 }) {
   const body = <>
     <View style={styles.tileTop}>
-      <View style={[styles.tileIcon, { backgroundColor: withAlpha(accent, 0.16) }]}><MaterialDesignIcons name={icon as never} size={21} color={accent} /></View>
-      {onPress ? <MaterialDesignIcons name="arrow-top-right" size={18} color={withAlpha(accent, 0.72)} /> : null}
+      <View style={[styles.tileIcon, { backgroundColor: withAlpha(accent, 0.16) }]}><MaterialDesignIcons name={icon as never} size={21} color={accentInk(accent)} /></View>
+      {onPress ? <MaterialDesignIcons name="arrow-top-right" size={18} color={accentInk(accent)} /> : null}
     </View>
     <View style={styles.tileCopy}>
       {value ? <Text style={styles.tileValue} numberOfLines={2}>{value}</Text> : null}

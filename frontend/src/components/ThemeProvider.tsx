@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Platform } from "react-native";
-import { themeCssVariables, themePalettes, type ThemePreference } from "../theme";
+import { isDarkTheme, themeCssVariables, themePalettes, type ThemePreference } from "../theme";
 import { getCachedThemePreference, setThemePreference, subscribeThemePreference } from "../store/themeStore";
 import { getCachedAppConfig, refreshAppConfig, subscribeAppConfig } from "../admin/service";
 import type { AppConfig } from "../admin/types";
@@ -31,13 +31,15 @@ function applyWebTheme(theme: ThemePreference, config: AppConfig) {
   const root = document.documentElement;
   window.localStorage.setItem("urso:themePreference", theme);
   root.dataset.ursoTheme = theme;
-  root.style.colorScheme = theme === "emo" ? "dark" : "light";
+  root.style.colorScheme = isDarkTheme(theme) ? "dark" : "light";
   Object.entries(themeCssVariables(theme)).forEach(([name, value]) => root.style.setProperty(name, value));
-  root.style.setProperty("--uf-brand", config.brandAccent);
-  root.style.setProperty("--uf-brand-primary", config.brandAccent);
-  root.style.setProperty("--uf-on-brand", readableOn(config.brandAccent));
-  root.style.setProperty("--uf-on-brand-primary", readableOn(config.brandAccent));
-  root.style.setProperty("--uf-focus-ring", config.brandAccent);
+  if (theme === "emo") {
+    root.style.setProperty("--uf-brand", config.brandAccent);
+    root.style.setProperty("--uf-brand-primary", config.brandAccent);
+    root.style.setProperty("--uf-on-brand", readableOn(config.brandAccent));
+    root.style.setProperty("--uf-on-brand-primary", readableOn(config.brandAccent));
+    root.style.setProperty("--uf-focus-ring", config.brandAccent);
+  }
   const meta = document.querySelector('meta[name="theme-color"]');
   meta?.setAttribute("content", themePalettes[theme].surface);
 }
@@ -59,7 +61,7 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
 
   const value = useMemo(() => ({
     preference,
-    palette: { ...themePalettes[preference], brand: appConfig.brandAccent, brandPrimary: appConfig.brandAccent, focusRing: appConfig.brandAccent },
+    palette: preference !== "emo" ? themePalettes[preference] : { ...themePalettes[preference], onBrand: readableOn(appConfig.brandAccent), onBrandPrimary: readableOn(appConfig.brandAccent), brand: appConfig.brandAccent, brandPrimary: appConfig.brandAccent, focusRing: appConfig.brandAccent },
     appConfig,
     setPreference: setThemePreference,
   }), [preference, appConfig]);
