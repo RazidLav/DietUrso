@@ -1,14 +1,14 @@
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { Platform, Modal, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ACTIVITY_COLORS, ACTIVITY_ICONS, ACTIVITY_LABELS } from "../src/training/catalog";
 import { getCloudStatus, subscribeCloudStatus, syncCloudNow } from "../src/cloud/cloudSync";
 import { useCloudDataRefresh } from "../src/cloud/useCloudDataRefresh";
 import { createDefaultPrescription, localDate, trainingPlanEndDate, uid } from "../src/training/calculations";
 import type { ActivityType, ExerciseDefinition, TrainingPlan, TrainingState, WorkoutTemplate } from "../src/training/types";
-import { deleteTrainingPlanIfUnused, duplicateTrainingPlan, duplicateWorkoutTemplate, getTrainingState, saveTrainingPlan, saveWorkoutTemplate, setActiveTrainingPlan, setTrainingPlanArchived, setWorkoutTemplateArchived } from "../src/store/trainingStore";
+import { importTrainingPeriod, deleteTrainingPlanIfUnused, duplicateTrainingPlan, duplicateWorkoutTemplate, getTrainingState, saveTrainingPlan, saveWorkoutTemplate, setActiveTrainingPlan, setTrainingPlanArchived, setWorkoutTemplateArchived } from "../src/store/trainingStore";
 import { colors, radius, spacing } from "../src/theme";
 
 const TYPES: ActivityType[] = ["mobility", "strength", "crossfit", "running", "cycling", "pilates", "jiu_jitsu", "muay_thai", "hiit", "cardio", "custom"];
@@ -42,6 +42,25 @@ export default function TrainingPlansScreen() {
   return <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.lg }]}>
     <View style={styles.header}><Pressable style={styles.back} onPress={() => router.back()}><MaterialDesignIcons name="arrow-left" size={23} color={colors.onSurface} /></Pressable><View style={{ flex: 1 }}><Text style={styles.eyebrow}>ORGANIZAÇÃO</Text><Text style={styles.title}>Seus planos</Text></View></View>
     <View style={styles.sectionRow}><View><Text style={styles.sectionTitle}>PLANOS DE TREINO</Text><Text style={styles.sectionDesc}>Crie o plano e depois monte cada dia da semana.</Text></View><Pressable style={styles.new} onPress={openNewPlan}><MaterialDesignIcons name="plus" size={18} color={colors.onBrandPrimary} /><Text style={styles.newText}>Criar plano</Text></Pressable></View>
+    {Platform.OS === "web" && !state.plans.some(p => p.id === "jf27v2") && (
+      <Pressable style={planModalStyles.optionToggle} accessibilityRole="button" onPress={() => {
+        const picker = document.createElement("input");
+        picker.type = "file";
+        picker.accept = ".json";
+        picker.onchange = async () => {
+          const file = picker.files?.[0];
+          if (!file || planSaveLock.current) return;
+          planSaveLock.current = true;
+          try {
+            const next = await importTrainingPeriod(file);
+            if (next) { setState(next); setMessage("Treino importado. Consulte as sessões por data na agenda."); }
+          } catch (error) {
+            setMessage(error instanceof Error ? error.message : "Falha ao importar treino.");
+          } finally { planSaveLock.current = false; }
+        };
+        picker.click();
+      }}><Text style={planModalStyles.linkText}>Importar treino Jan–Fev 2027</Text></Pressable>
+    )}
     <View style={styles.list}>{state.plans.length ? state.plans.map((plan) => <View key={plan.id} style={[styles.card, state.activePlanId === plan.id && styles.activeCard]}><View style={styles.cardHeader}><View style={{ flex: 1 }}><View style={styles.nameRow}><Text style={styles.cardTitle}>{plan.name}</Text>{state.activePlanId === plan.id ? <Text style={styles.activeBadge}>ATIVO</Text> : null}{plan.archivedAt ? <Text style={styles.archived}>ARQUIVADO</Text> : null}</View><Text style={styles.cardMeta}>{plan.days.reduce((sum, day) => sum + day.items.length, 0)} sessões/semana · {plan.repeatWeekly ? "repete semanalmente" : "sem repetição"}</Text><Text style={styles.cardMeta}>{plan.validFrom || "sem início"} → {plan.validUntil || "sem término"}</Text></View><MaterialDesignIcons name="calendar-week" size={25} color={colors.brandPrimary} /></View><View style={styles.actions}>{!plan.archivedAt && state.activePlanId !== plan.id ? <Action icon="check-circle-outline" label="Ativar" onPress={async () => { await setActiveTrainingPlan(plan.id); await load(); }} /> : null}<Action icon="calendar-edit" label="Semana" onPress={() => router.push(`/treino-plano/${plan.id}`)} /><Action icon="pencil-outline" label="Editar" onPress={() => openEditPlan(plan)} /><Action icon="content-copy" label="Duplicar" onPress={async () => { await duplicateTrainingPlan(plan.id); await load(); }} /><Action icon={plan.archivedAt ? "archive-arrow-up-outline" : "archive-outline"} label={plan.archivedAt ? "Restaurar" : "Arquivar"} onPress={async () => { await setTrainingPlanArchived(plan.id, !plan.archivedAt); await load(); }} />{!state.plannedSessions.some((session) => session.planId === plan.id) ? <Action icon="delete-outline" label="Excluir" onPress={() => setDeleteCandidate(plan)} /> : null}</View></View>) : loadError ? null : <Empty text="Crie seu primeiro plano e organize várias sessões por dia." />}</View>
     <Pressable style={planModalStyles.optionToggle} accessibilityRole="button" onPress={() => setShowTemplates((visible) => !visible)}><Text style={styles.sectionTitle}>MODELOS REUTILIZÁVEIS · {showTemplates ? "OCULTAR" : "MOSTRAR"}</Text><Text style={styles.sectionDesc}>Opcional: use modelos quando quiser reaproveitar sessões.</Text></Pressable>
     {showTemplates ? <>

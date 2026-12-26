@@ -597,3 +597,29 @@ export async function substituteStrengthExerciseInSession(sessionId: string, exe
 export function defaultSessionDate() {
   return localDate();
 }
+
+export async function importTrainingPeriod(file: File) {
+  const bytes = await file.arrayBuffer();
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  if (hash !== "e99e307d1bec612fb72671062ef6ed4cb537b7a415991af8333f34d802a815b7") {
+    throw new Error("Selecione o arquivo convertido Treino-2027.json.");
+  }
+  const { plan, sessions, exercises }: {
+    plan: TrainingPlan; sessions: PlannedSession[]; exercises: ExerciseDefinition[];
+  } = JSON.parse(new TextDecoder().decode(bytes));
+  if (!window.confirm("Jan–Fev 2027 · Adicionar 178 atividades por data e 32 exercícios? Os registros e planos atuais serão preservados.")) return;
+  return mutate((state, ownerId) => {
+    if (state.plans.some(p => p.id === plan.id) ||
+        state.plannedSessions.some(p => p.planId === plan.id || sessions.some(s => s.id === p.id))) {
+      throw new Error("Treino já cadastrado. Registros preservados.");
+    }
+    return {
+      ...state,
+      activePlanId: state.activePlanId ?? plan.id,
+      plans: [...state.plans, { ...plan, ownerId }],
+      exercises: [...state.exercises, ...exercises.filter(e => !state.exercises.some(x => x.id === e.id)).map(e => ({ ...e, ownerId }))],
+      plannedSessions: [...state.plannedSessions, ...sessions.map(s => ({ ...s, ownerId }))],
+    };
+  });
+}
