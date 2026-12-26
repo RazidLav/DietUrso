@@ -1,3 +1,4 @@
+import HomeWidgets from "../../src/components/HomeWidgets";
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useRef, useState } from "react";
@@ -60,7 +61,7 @@ const EMPTY_ERRORS: Record<SectionKey, string | null> = { diet: null, water: nul
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const { width, isDesktop: desktop, isPhone } = useResponsiveLayout();
+  const { width, isDesktop: desktop } = useResponsiveLayout();
   const stackHero = width < 340;
   const router = useRouter();
   const selectedDate = todayISO();
@@ -77,6 +78,7 @@ export default function HomeScreen() {
   const [trainingEntries, setTrainingEntries] = useState<TrainingDayEntry[]>([]);
   const [pendingAchievement, setPendingAchievement] = useState<AchievementDefinition | null>(null);
   const [loadState, setLoadState] = useState<DataLoadState>("idle");
+  const [widget, setWidget] = useState<SectionKey | null>(null);
   const [sectionErrors, setSectionErrors] = useState(EMPTY_ERRORS);
   const [cloudReady, setCloudReady] = useState(getCloudStatus().readyForData);
   const [refreshing, setRefreshing] = useState(false);
@@ -417,26 +419,34 @@ export default function HomeScreen() {
             </View>
           </View>
 
-          <View style={[styles.dashboard, !isPhone && styles.dashboardWide, desktop && styles.dashboardDesktop]}>
-            <View style={[styles.column, !isPhone && styles.columnWide, desktop && styles.columnDesktop]}>
-              <SectionTitle title="Alimentação" action="Abrir dieta" onPress={() => router.push("/alimentacao")} />
-              {loading && !plan ? <SkeletonCard height={210} /> : sectionErrors.diet ? <ErrorCard message={sectionErrors.diet} onRetry={load} /> : plan && totals ? <><MacroSummary compact title={today ? "CONSUMIDO HOJE" : "CONSUMIDO NO DIA"} kcal={consumedTotals.kcal} protein={consumedTotals.protein} carbs={consumedTotals.carbs} fats={consumedTotals.fats} fiber={consumedTotals.fiber} subtitle={nextMeal ? `Próxima: ${nextMeal.meal.name} · meta ${Math.round(totals.kcal)} kcal` : `Meta: ${Math.round(totals.kcal)} kcal · ${doneCount}/${dayMeals.length} refeições`} /><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${dayMeals.length ? Math.min(100, (doneCount / dayMeals.length) * 100) : 0}%` }]} /></View></> : <EmptyCard icon="food-apple-outline" title="Nenhum plano alimentar ativo" text="Crie ou ative um plano para acompanhar o dia." action="Ir para planos" onPress={() => router.push("/ajustes")} />}
+          <View style={[styles.dashboard, desktop && styles.dashboardDesktop]}>
+            <View style={styles.sectionHeading}>
+              <Text style={styles.sectionTitle}>Resumo de hoje</Text>
+              {widget && <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setWidget(null)}>
+                <Text style={styles.sectionAction}>Fechar detalhes</Text>
+              </Pressable>}
             </View>
-
-            <View style={[styles.column, !isPhone && styles.columnWide, desktop && styles.columnDesktop]}>
+            {loading ? <SkeletonCard height={312} /> : <HomeWidgets
+              date={selectedDate} kcal={consumedTotals.kcal} goal={totals?.kcal}
+              water={water} training={savedTraining} game={gamification} errors={sectionErrors}
+              selected={widget} select={setWidget} addWater={handleWater} saving={savingWater}
+            />}
+            {widget === "diet" && <View style={styles.column}>
+              <SectionTitle title="Alimentação" action="Abrir dieta" onPress={() => router.push("/alimentacao")} />
+              {loading && !plan ? <SkeletonCard height={210} /> : sectionErrors.diet ? <ErrorCard message={sectionErrors.diet} onRetry={load} /> : plan && totals ? <><MacroSummary compact title={today ? "CONSUMIDO HOJE" : "CONSUMIDO NO DIA"} kcal={consumedTotals.kcal} protein={consumedTotals.protein} carbs={consumedTotals.carbs} fats={consumedTotals.fats} fiber={consumedTotals.fiber} subtitle={nextMeal ? `Próxima: ${nextMeal.meal.name} · meta ${Math.round(totals.kcal)} kcal` : `Meta: ${Math.round(totals.kcal)} kcal · ${doneCount}/${dayMeals.length} refeições`} /><View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${dayMeals.length ? Math.min(100, (doneCount / dayMeals.length) * 100) : 0}%` }]} /></View></> : <EmptyCard icon="food-apple-outline" title="Nenhum plano alimentar ativo" text="Crie ou ative um plano para acompanhar o dia." action="Ir para planos" onPress={() => router.push("/planos-alimentares" as never)} />}
+            </View>}
+            {widget === "water" && <View style={styles.column}>
               <SectionTitle title="Hidratação" action="Abrir" onPress={() => router.push("/hidratacao")} />
               {loading && !water ? <SkeletonCard height={210} /> : sectionErrors.water ? <ErrorCard message={sectionErrors.water} onRetry={load} /> : water ? <WaterCard summary={water} onQuickAdd={handleWater} onPress={() => router.push("/hidratacao")} saving={savingWater} /> : null}
-            </View>
-
-            <View style={[styles.column, !isPhone && styles.columnWide, desktop && styles.columnDesktop]}>
+            </View>}
+            {widget === "training" && <View style={styles.column}>
               <SectionTitle title="Treinos" action="Abrir" onPress={() => router.push("/treinos")} />
               {loading && !trainingEntries.length ? <SkeletonCard height={180} /> : sectionErrors.training ? <ErrorCard message={sectionErrors.training} onRetry={load} /> : <TrainingSummaryCard entries={trainingEntries} onPress={() => router.push("/treinos")} />}
-            </View>
-
-            <View style={[styles.column, !isPhone && styles.columnWide, desktop && styles.columnDesktop]}>
+            </View>}
+            {widget === "game" && <View style={styles.column}>
               <SectionTitle title="Conquistas" action="Ver todas" onPress={() => router.push("/conquistas")} />
               {loading && !gamification ? <SkeletonCard height={220} /> : sectionErrors.game ? <ErrorCard message={sectionErrors.game} onRetry={load} /> : gamification ? <GamificationSummaryCard summary={gamification} onPress={() => router.push("/conquistas")} /> : null}
-            </View>
+            </View>}
           </View>
         </View>
       </ScrollView>
@@ -576,11 +586,8 @@ const styles = StyleSheet.create({
   focusColumn: { minWidth: 0, gap: spacing.md },
   focusColumnDesktop: { flex: 0.9 },
   dashboard: { minWidth: 0, gap: spacing.lg },
-  dashboardWide: { flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start" },
   dashboardDesktop: { flex: 1.1, gap: spacing.md },
   column: { gap: spacing.sm },
-  columnWide: { width: "48.8%", flexGrow: 1 },
-  columnDesktop: { width: "48%", flexGrow: 1 },
   sectionHeading: { minHeight: 28, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   sectionTitle: { color: colors.onSurface, fontSize: 17, fontWeight: "900" },
   sectionAction: { color: colors.brandPrimary, fontSize: 10, fontWeight: "800" },
