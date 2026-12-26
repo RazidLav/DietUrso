@@ -22,9 +22,9 @@ import { addHydrationRecord, getHydrationSummary } from "../../src/store/hydrati
 import { listFoodCatalog } from "../../src/store/nutritionStore";
 import { addConsumption, dayMacrosDefault, getActivePlan, getChosenOption, listConsumption, removeConsumptionForDayMeal } from "../../src/store/planStore";
 import { getTrainingState, prepareTrainingRange } from "../../src/store/trainingStore";
-import { dayEntries } from "../../src/training/calculations";
+import { addDays, dayEntries, materializePlans } from "../../src/training/calculations";
 import { ACTIVITY_COLORS, ACTIVITY_ICONS, ACTIVITY_LABELS } from "../../src/training/catalog";
-import type { TrainingDayEntry } from "../../src/training/types";
+import type { TrainingDayEntry, TrainingState } from "../../src/training/types";
 import { areaColors, breakpoints, colors, layout, radius, spacing, withAlpha } from "../../src/theme";
 import type { ConsumptionEntry, Plan } from "../../src/types/plan";
 import { todayISO } from "../../src/utils/date";
@@ -45,6 +45,7 @@ type TimelineItem = {
   time: string;
   sortTime: string;
   focusTime?: string;
+  minutes?: number;
   icon: string;
   accent: string;
   completed: boolean;
@@ -61,11 +62,16 @@ export default function HomeScreen() {
   const stackHero = width < 340;
   const router = useRouter();
   const selectedDate = todayISO();
+  const [pickedDate, pickDate] = useState<string | null>(null);
+  const agendaDate = pickedDate ?? selectedDate;
+  const [agenda, setAgenda] = useState<{ date: string; training: TrainingState; options: Record<string, string> } | null>(null);
+  const [agendaError, setAgendaError] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [consumption, setConsumption] = useState<ConsumptionEntry[]>([]);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [gamification, setGamification] = useState<GamificationSummary | null>(null);
   const [water, setWater] = useState<HydrationSummary | null>(null);
+  const [savedTraining, setSavedTraining] = useState<TrainingState | null>(null);
   const [trainingEntries, setTrainingEntries] = useState<TrainingDayEntry[]>([]);
   const [pendingAchievement, setPendingAchievement] = useState<AchievementDefinition | null>(null);
   const [loadState, setLoadState] = useState<DataLoadState>("idle");
@@ -123,6 +129,7 @@ export default function HomeScreen() {
 
     if (trainingResult.status === "fulfilled") {
       fulfilled += 1;
+      setSavedTraining(trainingResult.value);
       setTrainingEntries(dayEntries(trainingResult.value, selectedDate));
     } else nextErrors.training = "Não foi possível carregar os treinos.";
 
@@ -140,6 +147,23 @@ export default function HomeScreen() {
   useCloudDataRefresh(load);
 
   const onRefresh = async () => { setRefreshing(true); try { await syncCloudNow().catch(() => undefined); await load(); } finally { setRefreshing(false); } };
+
+  React.useEffect(() => {
+    let canceled = false;
+    setAgendaError("");
+    setAgenda(null);
+    if (!cloudReady || agendaDate === selectedDate) return;
+    const readAgenda = async () => {
+      const options = await Promise.all((plan?.meals ?? []).map(async meal =>
+        [meal.id, await getChosenOption(agendaDate, meal.id)] as const));
+      if (canceled) return;
+      const stored = savedTraining ?? await getTrainingState();
+      const training = materializePlans(stored, agendaDate, agendaDate);
+      if (!canceled) setAgenda({ date: agendaDate, training, options: Object.fromEntries(options.map(([key, value]) => [key, value ?? ""])) });
+    };
+    void readAgenda().catch(() => { if (!canceled) setAgendaError(agendaDate); });
+    return () => { canceled = true; };
+  }, [agendaDate, selectedDate, plan, savedTraining, cloudReady]);
 
   const toggleQuickDone = async (mealId: string, optionId?: string) => {
     const already = consumption.find((entry) => entry.date === selectedDate && entry.mealId === mealId);
@@ -173,7 +197,8 @@ export default function HomeScreen() {
 
   const selected = localDate(selectedDate);
   const today = selectedDate === todayISO();
-  const dayMeals = plan?.meals.filter((meal) => !meal.archived && (!meal.daysOfWeek?.length || meal.daysOfWeek.includes(selected.getDay()))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) ?? [];
+  const mealsForDay = (selected: Date) => plan?.meals.filter((meal) => !meal.archived && (!meal.daysOfWeek?.length || meal.daysOfWeek.includes(selected.getDay()))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) ?? [];
+  const dayMeals = mealsForDay(selected);
   const totals = plan ? dayMacrosDefault({ ...plan, meals: dayMeals }) : null;
   const consumedTotals = dayConsumedNutrients(consumption, selectedDate);
   const doneToday = new Set(consumption.filter((entry) => entry.date === selectedDate && entry.status !== "off_plan").map((entry) => entry.mealId));
@@ -191,65 +216,93 @@ export default function HomeScreen() {
     if (entry.execution?.id && entry.status === "in_progress") router.push(`/treino/${entry.execution.id}` as never);
     else router.push(`/treino-planejado/${entry.planned.id}` as never);
   };
-  const timelineItems: TimelineItem[] = [
-    ...dayMeals.map((meal) => {
-      const option = meal.options.find((candidate) => candidate.id === chosen[meal.id]) ?? meal.options[0];
-      const plannedTime = mealTimeForWeekday(meal, selected.getDay());
-      const focusTime = plannedTime ?? inferredMealFocusTime(meal.type);
-      const entry = consumption.find((candidate) => candidate.date === selectedDate && candidate.mealId === meal.id);
-      return {
-        id: `meal-${meal.id}`,
-        kind: "meal" as const,
-        title: meal.name,
-        subtitle: option?.name ?? "Escolha uma opção",
-        time: plannedTime || "Livre",
-        sortTime: focusTime || "99:99",
-        focusTime,
-        icon: iconForMeal(meal.type),
-        accent: colors.brandTertiary,
-        completed: Boolean(entry && entry.status !== "skipped"),
-        onPress: () => plan && router.push(`/meal/${plan.id}/${meal.id}?date=${selectedDate}`),
-        onToggle: () => void toggleQuickDone(meal.id, option?.id),
-      };
-    }),
-    ...trainingEntries.flatMap((entry) => {
-      const baseTime = entry.planned.scheduledTime || "99:98";
-      const sessionItem: TimelineItem = {
-        id: `training-${entry.planned.id}`,
-        kind: "training",
-        title: entry.planned.name,
-        subtitle: `${ACTIVITY_LABELS[entry.planned.activityType]}${entry.planned.estimatedDurationMinutes ? ` · ${entry.planned.estimatedDurationMinutes} min` : ""}`,
-        time: entry.planned.scheduledTime || "Livre",
-        sortTime: `${baseTime}:000`,
-        focusTime: entry.planned.scheduledTime,
-        icon: ACTIVITY_ICONS[entry.planned.activityType],
-        accent: ACTIVITY_COLORS[entry.planned.activityType],
-        completed: entry.status === "completed",
-        active: entry.status === "in_progress",
-        onPress: () => openTraining(entry),
-      };
-      const exercises: TimelineItem[] = (entry.planned.prescriptionSnapshot.strength?.exercises ?? [])
-        .slice()
-        .sort((a, b) => a.order - b.order)
-        .map((exercise, index) => {
-          const results = entry.execution?.result.strengthSets.filter((set) => set.exercisePlanId === exercise.id) ?? [];
-          const completed = results.length > 0 && results.every((set) => set.status !== "pending");
-          return {
-            id: `training-exercise-${entry.planned.id}-${exercise.id}`,
-            kind: "exercise",
-            title: exercise.exerciseSnapshot.name,
-            subtitle: `${entry.planned.name} · ${exercise.sets.length} ${exercise.sets.length === 1 ? "série" : "séries"}`,
-            time: "Exercício",
-            sortTime: `${baseTime}:${String(index + 1).padStart(3, "0")}`,
-            icon: "dumbbell",
-            accent: ACTIVITY_COLORS.strength,
-            completed,
-            onPress: () => openTraining(entry),
-          };
-        });
-      return [sessionItem, ...exercises];
-    }),
-  ].sort((a, b) => a.sortTime.localeCompare(b.sortTime));
+  const openAgendaTraining = async (entry: TrainingDayEntry) => {
+    const { planned } = entry;
+    if (!planned.idempotencyKey || savedTraining?.plannedSessions.some(session => session.id === planned.id)) {
+      openTraining(entry);
+      return;
+    }
+    try {
+      const state = await prepareTrainingRange(planned.date, planned.date);
+      const saved = dayEntries(state, planned.date).find(item => item.planned.idempotencyKey === planned.idempotencyKey);
+      if (saved) openTraining(saved);
+      else setAgendaError(planned.date);
+    } catch { setAgendaError(planned.date); }
+  };
+  function buildTimeline(selectedDate: string, chosen: Record<string, string>, trainingEntries: TrainingDayEntry[]): TimelineItem[] {
+    const selected = localDate(selectedDate);
+    const dayMeals = mealsForDay(selected);
+    return [
+      ...dayMeals.map((meal) => {
+        const option = meal.options.find((candidate) => candidate.id === chosen[meal.id]) ?? meal.options[0];
+        const plannedTime = mealTimeForWeekday(meal, selected.getDay());
+        const focusTime = plannedTime ?? inferredMealFocusTime(meal.type);
+        const entry = consumption.find((candidate) => candidate.date === selectedDate && candidate.mealId === meal.id);
+        return {
+          id: `meal-${meal.id}`,
+          kind: "meal" as const,
+          title: meal.name,
+          subtitle: option?.name ?? "Escolha uma opção",
+          time: plannedTime || "Livre",
+          sortTime: focusTime || "99:99",
+          focusTime,
+          icon: iconForMeal(meal.type),
+          accent: mealColor(meal.type),
+          completed: Boolean(entry && entry.status !== "skipped"),
+          onPress: () => plan && router.push(`/meal/${plan.id}/${meal.id}?date=${selectedDate}`),
+          onToggle: selectedDate === todayISO() ? () => void toggleQuickDone(meal.id, option?.id) : undefined,
+        };
+      }),
+      ...trainingEntries.flatMap((entry) => {
+        const baseTime = entry.planned.scheduledTime || "99:98";
+        const sessionItem: TimelineItem = {
+          id: `training-${entry.planned.id}`,
+          kind: "training",
+          minutes: entry.planned.estimatedDurationMinutes,
+          title: entry.planned.name,
+          subtitle: `${ACTIVITY_LABELS[entry.planned.activityType]}${entry.planned.estimatedDurationMinutes ? ` · ${entry.planned.estimatedDurationMinutes} min` : ""}`,
+          time: entry.planned.scheduledTime || "Livre",
+          sortTime: `${baseTime}:000`,
+          focusTime: entry.planned.scheduledTime,
+          icon: ACTIVITY_ICONS[entry.planned.activityType],
+          accent: ACTIVITY_COLORS[entry.planned.activityType],
+          completed: entry.status === "completed",
+          active: entry.status === "in_progress",
+          onPress: () => selectedDate === todayISO() ? openTraining(entry) : void openAgendaTraining(entry),
+        };
+        const exercises: TimelineItem[] = (entry.planned.prescriptionSnapshot.strength?.exercises ?? [])
+          .slice()
+          .sort((a, b) => a.order - b.order)
+          .map((exercise, index) => {
+            const results = entry.execution?.result.strengthSets.filter((set) => set.exercisePlanId === exercise.id) ?? [];
+            const completed = results.length > 0 && results.every((set) => set.status !== "pending");
+            return {
+              id: `training-exercise-${entry.planned.id}-${exercise.id}`,
+              kind: "exercise",
+              title: exercise.exerciseSnapshot.name,
+              subtitle: `${entry.planned.name} · ${exercise.sets.length} ${exercise.sets.length === 1 ? "série" : "séries"}`,
+              time: "Exercício",
+              sortTime: `${baseTime}:${String(index + 1).padStart(3, "0")}`,
+              icon: "dumbbell",
+              accent: ACTIVITY_COLORS.strength,
+              completed,
+              onPress: () => selectedDate === todayISO() ? openTraining(entry) : void openAgendaTraining(entry),
+            };
+          });
+        return [sessionItem, ...exercises];
+      }),
+    ].sort((a, b) => a.sortTime.localeCompare(b.sortTime));
+  }
+  const timelineItems = buildTimeline(selectedDate, chosen, trainingEntries);
+  const browsing = agendaDate !== selectedDate;
+  const activeAgenda = agenda?.date === agendaDate ? agenda : null;
+  const rows = !browsing ? timelineItems : activeAgenda ? buildTimeline(agendaDate, activeAgenda.options, dayEntries(activeAgenda.training, agendaDate)) : [];
+  const date = localDate(agendaDate);
+  const monday = addDays(agendaDate, -((date.getDay() + 6) % 7));
+  const training = activeAgenda?.training ?? savedTraining;
+  const preview = React.useMemo(() => training && materializePlans(training, monday, addDays(monday, 6)), [training, monday]);
+  const month = date.toLocaleDateString("pt-BR", { month: "long" });
+  const chooseDay = (iso: string) => pickDate(iso === selectedDate ? null : iso);
   const currentTimelineId = resolveCurrentTimelineId(timelineItems, today, clockNow);
   const orderedTimelineItems = prioritizeCurrentTimelineItem(timelineItems, currentTimelineId);
 
@@ -304,8 +357,40 @@ export default function HomeScreen() {
             </Pressable>
 
             <View style={styles.timelineSection}>
-              <SectionTitle title="O que temos pra hoje" action="Ver agenda" onPress={() => router.push("/treinos")} />
-              {loading && !timelineItems.length ? <SkeletonCard height={220} /> : orderedTimelineItems.length ? <View style={styles.timelineList}>{orderedTimelineItems.map((item, index) => <TimelineRow key={item.id} item={item} current={item.id === currentTimelineId} last={index === orderedTimelineItems.length - 1} />)}</View> : <View style={styles.timelineEmpty}><MaterialDesignIcons name="calendar-blank-outline" size={25} color={colors.brandPrimary} /><View style={{ flex: 1 }}><Text style={styles.timelineEmptyTitle}>Seu dia está livre</Text><Text style={styles.timelineEmptyText}>Adicione uma refeição ou sessão quando quiser.</Text></View><Pressable style={styles.compactAdd} onPress={() => router.push(`/treino-novo?date=${selectedDate}` as never)}><MaterialDesignIcons name="plus" size={18} color={colors.onBrandPrimary} /></Pressable></View>}
+              <View style={styles.monthRow}>
+                <Text style={styles.monthTitle}>{month[0].toUpperCase() + month.slice(1)} <Text style={{ color: colors.brandPrimary }}>{date.getFullYear()}</Text></Text>
+                {browsing && <Pressable accessibilityRole="button" onPress={() => pickDate(null)} style={styles.dateButton}><Text style={styles.sectionAction}>Hoje</Text></Pressable>}
+                {[-7, 7].map(n => <Pressable key={n} accessibilityRole="button" accessibilityLabel={n < 0 ? "Semana anterior" : "Próxima semana"} style={styles.dateButton} onPress={() => chooseDay(addDays(agendaDate, n))}>
+                  <MaterialDesignIcons name={n < 0 ? "chevron-left" : "chevron-right"} size={21} color={colors.onSurface} />
+                </Pressable>)}
+              </View>
+              <View style={styles.dateStrip}>
+                {["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"].map((label, i) => {
+                  const iso = addDays(monday, i);
+                  const day = localDate(iso);
+                  const marked = iso === agendaDate;
+                  const dots = [...new Set([
+                    ...mealsForDay(day).map(m => mealColor(m.type)),
+                    ...(preview ? dayEntries(preview, iso).map(e => ACTIVITY_COLORS[e.planned.activityType]) : []),
+                  ])].slice(-5);
+                  return <Pressable key={iso} accessibilityRole="button" accessibilityState={{ selected: marked }} accessibilityLabel={formatLongDate(day)} onPress={() => chooseDay(iso)} style={styles.dateSlot}>
+                    <Text style={styles.weekLabel}>{label}</Text>
+                    <View style={[styles.dayCircle, marked && { backgroundColor: colors.brandPrimary }]}>
+                      <Text style={[styles.dayNumber, marked && { color: colors.onBrandPrimary }]}>{day.getDate()}</Text>
+                    </View>
+                    <View style={styles.marks}>{dots.map(color => <View key={color} style={[styles.mark, { backgroundColor: color }]} />)}</View>
+                  </Pressable>;
+                })}
+              </View>
+              <View style={styles.timelineList}>
+                <SectionTitle title={browsing ? formatShortDate(date) : "O que temos pra hoje"} action="Ver agenda" onPress={() => router.push("/treinos")} />
+                {browsing && agendaError === agendaDate ? <ErrorCard message="Não foi possível abrir este dia." onRetry={load} /> :
+                  (loading || (browsing && !activeAgenda)) ? <SkeletonCard height={220} /> :
+                  rows.length ? rows.map((item, index) => <TimelineRow key={item.id} item={item} current={!browsing && item.id === currentTimelineId} first={index === 0} last={index === rows.length - 1} />) :
+                  <View style={styles.timelineEmpty}><Text style={styles.timelineEmptyTitle}>Seu dia está livre</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Adicionar treino" style={styles.compactAdd} onPress={() => router.push(`/treino-novo?date=${agendaDate}` as never)}><MaterialDesignIcons name="plus" size={18} color={colors.onBrandPrimary} /></Pressable>
+                  </View>}
+              </View>
             </View>
           </View>
 
@@ -337,16 +422,42 @@ export default function HomeScreen() {
   );
 }
 
-function TimelineRow({ item, current, last }: { item: TimelineItem; current: boolean; last: boolean }) {
+
+function mealColor(type: string) {
+  if (type === "cafe" || type === "pre_treino") return "#FD9084";
+  if (type === "almoco") return "#96C76C";
+  if (type === "lanche") return "#F2B15A";
+  return "#80B9E8";
+}
+
+function TimelineRow({ item, current, first, last }: { item: TimelineItem; current: boolean; first: boolean; last: boolean }) {
+  const { accent, completed, minutes } = item;
+  const duration = minutes ? Math.min(94, 48 + minutes * 0.65) : item.kind === "exercise" ? 36 : 46;
+  const start = /^\d{2}:\d{2}$/.test(item.time) ? item.time.split(":").map(Number) : null;
+  const end = start && minutes ? (start[0] * 60 + start[1] + minutes) % 1440 : null;
+  const until = end === null ? "" : "Até " + String(Math.floor(end / 60)).padStart(2, "0") + ":" + String(end % 60).padStart(2, "0");
   return <View style={styles.timelineRow}>
-    <View style={styles.timelineRail}><View style={[styles.timelineDot, { borderColor: item.accent }, item.completed && { backgroundColor: item.accent }]}>{item.completed ? <MaterialDesignIcons name="check" size={12} color={colors.surface} /> : null}</View>{last ? null : <View style={styles.timelineLine} />}</View>
-    <Pressable style={styles.timelineBody} onPress={item.onPress} accessibilityRole="button" accessibilityLabel={`Abrir ${item.title}`}>
-      <View style={[styles.timelineIcon, { backgroundColor: withAlpha(item.accent, 0.14) }]}><MaterialDesignIcons name={item.icon as never} size={18} color={item.accent} /></View>
-      <View style={styles.timelineCopy}><Text style={[styles.timelineTitle, item.completed && styles.timelineTitleDone]} numberOfLines={1}>{item.title}</Text><Text style={styles.timelineSubtitle} numberOfLines={1}>{item.subtitle}</Text></View>
-      <Text style={styles.timelineTime}>{item.time}</Text>
+    <Pressable style={styles.timelineBody} onPress={item.onPress} accessibilityRole="button" accessibilityLabel={[item.title, item.time, until, item.subtitle].join(", ")}>
+      <Text style={styles.timelineTime}>{item.kind === "exercise" ? "" : item.time}</Text>
+      <View style={styles.timelineRail}>
+        {!first && <View style={[styles.timelineLine, { top: 0, backgroundColor: accent }]} />}
+        {!last && <View style={[styles.timelineLine, { bottom: 0, backgroundColor: accent }]} />}
+        <View style={[styles.timelineIcon, { backgroundColor: accent, height: duration, width: item.kind === "exercise" ? 36 : 46 }]}>
+          <MaterialDesignIcons name={item.icon as never} size={item.kind === "exercise" ? 18 : 23} color="#161822" />
+        </View>
+      </View>
+      <View style={styles.timelineCopy}>
+        {current || until ? <Text style={styles.timelineHint}>{[current && "AGORA", until].filter(Boolean).join(" · ")}</Text> : null}
+        <Text style={[styles.timelineTitle, completed && styles.timelineTitleDone]}>{item.title}</Text>
+        <Text style={styles.timelineSubtitle} numberOfLines={2}>{item.subtitle}</Text>
+      </View>
     </Pressable>
-    <Pressable style={[styles.timelineAction, current && styles.timelineActionCurrent, item.completed && styles.timelineActionDone]} onPress={item.onToggle ?? item.onPress} accessibilityRole="button" accessibilityLabel={item.completed ? `${item.title} concluída` : `${item.kind === "meal" ? "Registrar" : "Abrir"} ${item.title}`}>
-      {item.completed ? <MaterialDesignIcons name="check" size={17} color={colors.onSuccess} /> : current ? <Text style={styles.timelineActionCurrentText}>AGORA</Text> : <MaterialDesignIcons name={item.kind === "meal" ? "check" : "chevron-right"} size={17} color={colors.onSurfaceSecondary} />}
+    <Pressable style={styles.timelineAction} onPress={item.onToggle ?? item.onPress} accessibilityRole={item.onToggle ? "checkbox" : "button"}
+      accessibilityState={item.onToggle ? { checked: completed } : undefined}
+      accessibilityLabel={(item.onToggle ? (completed ? "Desmarcar " : "Registrar ") : "Abrir ") + item.title}>
+      <View style={[styles.statusCircle, { borderColor: accent }, completed && { backgroundColor: accent }]}>
+        {completed ? <MaterialDesignIcons name="check" size={16} color="#161822" /> : !item.onToggle ? <MaterialDesignIcons name="chevron-right" size={16} color={accent} /> : null}
+      </View>
     </Pressable>
   </View>;
 }
@@ -450,23 +561,30 @@ const styles = StyleSheet.create({
   sectionHeading: { minHeight: 28, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: spacing.md },
   sectionTitle: { color: colors.onSurface, fontSize: 17, fontWeight: "900" },
   sectionAction: { color: colors.brandPrimary, fontSize: 10, fontWeight: "800" },
-  timelineSection: { gap: spacing.sm },
-  timelineList: { paddingVertical: spacing.xs },
-  timelineRow: { minHeight: 68, flexDirection: "row", alignItems: "stretch" },
-  timelineRail: { width: 25, alignItems: "center" },
-  timelineDot: { zIndex: 1, width: 19, height: 19, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", borderWidth: 2, backgroundColor: colors.surface },
-  timelineLine: { width: 1, flex: 1, backgroundColor: colors.borderStrong },
-  timelineBody: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingBottom: spacing.md },
-  timelineIcon: { width: 38, height: 38, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  timelineCopy: { flex: 1, minWidth: 0 },
-  timelineTitle: { color: colors.onSurface, fontSize: 13, fontWeight: "800" },
-  timelineTitleDone: { color: colors.onSurfaceTertiary },
-  timelineSubtitle: { color: colors.onSurfaceTertiary, fontSize: 10, lineHeight: 14, marginTop: 2 },
-  timelineTime: { color: colors.onSurfaceTertiary, fontSize: 9, fontWeight: "700" },
-  timelineAction: { width: 44, height: 34, alignSelf: "center", marginLeft: spacing.sm, marginBottom: spacing.md, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceSecondary },
-  timelineActionCurrent: { width: 58, backgroundColor: colors.brandPrimary },
-  timelineActionCurrentText: { color: colors.onBrandPrimary, fontSize: 8, fontWeight: "900" },
-  timelineActionDone: { backgroundColor: colors.success },
+  timelineSection: { gap: 10 },
+  monthRow: { flexDirection: "row", alignItems: "center" },
+  monthTitle: { flex: 1, color: colors.onSurface, fontWeight: "800", fontSize: 22, letterSpacing: -0.6 },
+  dateButton: { minWidth: 44, height: 44, justifyContent: "center", alignItems: "center" },
+  dateStrip: { flexDirection: "row", paddingBottom: 4 },
+  dateSlot: { flex: 1, alignItems: "center", gap: 5 },
+  weekLabel: { fontSize: 11, color: colors.onSurfaceSecondary },
+  dayCircle: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  marks: { height: 10, flexDirection: "row", paddingRight: 3 },
+  mark: { width: 9, height: 9, marginRight: -3, borderRadius: 5, borderWidth: 1, borderColor: colors.surface },
+  timelineList: { backgroundColor: colors.surfaceSecondary, paddingHorizontal: 10, paddingTop: 16, paddingBottom: 8, borderRadius: 24 },
+  timelineRow: { flexDirection: "row", alignItems: "stretch" },
+  timelineBody: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center" },
+  timelineRail: { width: 46, alignSelf: "stretch", alignItems: "center", justifyContent: "center", paddingVertical: 9 },
+  timelineLine: { position: "absolute", width: 2, height: "51%", left: 22 },
+  timelineIcon: { alignItems: "center", justifyContent: "center", borderRadius: 24 },
+  timelineCopy: { flex: 1, paddingLeft: 10, paddingVertical: 11 },
+  timelineTitle: { color: colors.onSurface, fontSize: 15, fontWeight: "700", lineHeight: 20 },
+  timelineTitleDone: { color: colors.onSurfaceSecondary },
+  timelineHint: { color: colors.onSurfaceSecondary, fontWeight: "800", fontSize: 10, marginBottom: 3 },
+  timelineSubtitle: { color: colors.onSurfaceSecondary, fontSize: 11, lineHeight: 15, marginTop: 3 },
+  timelineTime: { width: 40, fontSize: 11, fontVariant: ["tabular-nums"], color: colors.onSurfaceSecondary },
+  timelineAction: { width: 44, alignItems: "center", justifyContent: "center" },
+  statusCircle: { width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   timelineEmpty: { minHeight: 84, flexDirection: "row", alignItems: "center", gap: spacing.md, padding: spacing.md, borderRadius: radius.lg, backgroundColor: colors.surfaceSecondary },
   timelineEmptyTitle: { color: colors.onSurface, fontSize: 13, fontWeight: "900" },
   timelineEmptyText: { color: colors.onSurfaceTertiary, fontSize: 10, marginTop: 2 },
