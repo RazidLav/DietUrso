@@ -14,6 +14,7 @@ export function AreaDashboardHeader({
   settingsLabel = "Abrir configurações",
   settingsIcon = "tune-variant",
   settingsTestID,
+  cover = false,
   actions,
 }: {
   title: string;
@@ -23,9 +24,11 @@ export function AreaDashboardHeader({
   onSettings?: () => void;
   settingsLabel?: string;
   settingsIcon?: string;
+  cover?: boolean;
   settingsTestID?: string;
   actions: ProgressiveAction[];
 }) {
+  const ink = cover ? "#FFFFFF" : colors.onSurface;
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const closeAndRun = (action: ProgressiveAction) => {
@@ -35,13 +38,13 @@ export function AreaDashboardHeader({
 
   return <>
     <View style={styles.header} testID="area-dashboard-header">
-      {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack} style={styles.roundButton}><MaterialDesignIcons name="arrow-left" size={23} color={colors.onSurface} /></Pressable> : null}
+      {onBack ? <Pressable accessibilityRole="button" accessibilityLabel="Voltar" onPress={onBack} style={[styles.roundButton, cover && styles.coverButton]}><MaterialDesignIcons name="arrow-left" size={23} color={ink} /></Pressable> : null}
       <View style={styles.headerCopy}>
-        <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={[styles.title, cover && styles.coverTitle]}>{title}</Text>
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
       <View style={styles.headerActions}>
-        {onSettings ? <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} style={styles.roundButton} testID={settingsTestID}><MaterialDesignIcons name={settingsIcon as never} size={23} color={colors.onSurface} /></Pressable> : null}
+        {onSettings ? <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} style={[styles.roundButton, cover && styles.coverButton]} testID={settingsTestID}><MaterialDesignIcons name={settingsIcon as never} size={23} color={ink} /></Pressable> : null}
         {actions.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar em ${title}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[styles.roundButton, { backgroundColor: accent }]} testID="area-dashboard-add"><MaterialDesignIcons name="plus" size={27} color={colors.onBrandPrimary} /></Pressable> : null}
       </View>
     </View>
@@ -97,12 +100,14 @@ export function DashboardTile({
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 58 },
-  headerCopy: { flex: 1, minWidth: 0 },
+  header: { flexDirection: "row", alignItems: "flex-start", gap: spacing.sm, minHeight: 44 },
+  coverTitle: { color: "#fff", fontSize: 21, textAlign: "center", letterSpacing: -0.4 },
+  coverButton: { backgroundColor: "rgba(32,32,36,0.62)" },
+  headerCopy: { minHeight: 44, justifyContent: "center", flex: 1, minWidth: 0 },
   title: { color: colors.onSurface, fontSize: 34, lineHeight: 39, fontWeight: "900", letterSpacing: -1.1 },
   subtitle: { color: colors.onSurfaceTertiary, ...typeScale.secondary, marginTop: 2 },
   headerActions: { flexDirection: "row", gap: spacing.sm },
-  roundButton: { width: 48, height: 48, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceTertiary },
+  roundButton: { width: 44, height: 44, borderRadius: radius.pill, alignItems: "center", justifyContent: "center", backgroundColor: colors.surfaceTertiary },
   tile: { minHeight: 154, padding: spacing.md, borderRadius: radius.lg, justifyContent: "space-between", overflow: "hidden" },
   tileTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   tileIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },

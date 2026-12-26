@@ -1,3 +1,4 @@
+import { AreaDashboardHeader } from "../../src/components/AreaDashboard";
 import React from "react";
 import { ScrollView, StyleSheet, Text, View, Pressable } from "react-native";
 import { useRouter } from "expo-router";
@@ -15,14 +16,9 @@ export default function AjustesScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }} testID="ajustes-screen">
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-
-        <View style={styles.headerRow}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Voltar" style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace("/perfil")}>
-            <MaterialDesignIcons name="arrow-left" size={23} color={colors.onSurface} />
-          </Pressable>
-          <Text accessibilityRole="header" style={styles.title}>Ajustes</Text>
-        </View>
+      <View style={[styles.header, { paddingTop: insets.top + spacing.lg }]}>
+        <AreaDashboardHeader title="Ajustes" accent={colors.brandPrimary} actions={[]}
+          onBack={() => router.canGoBack() ? router.back() : router.replace("/perfil")} />
       </View>
 
       <ScrollView contentContainerStyle={{
