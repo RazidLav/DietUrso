@@ -260,9 +260,6 @@ export default function HomeScreen() {
           title="UrsoFit"
           subtitle={`${dayGreeting()}, ${firstName} · ${formatLongDate(selected)}`}
           accent={areaColors.home}
-          onSettings={() => router.push("/perfil")}
-          settingsLabel="Abrir perfil"
-          settingsIcon="account-circle-outline"
           actions={[
             { id: "meal", label: "Registrar refeição", hint: "Abra a dieta e registre o que comeu", icon: "silverware-fork-knife", onPress: () => router.push("/alimentacao") },
             { id: "water", label: "Adicionar água", hint: "Registre sua hidratação", icon: "water-plus-outline", onPress: () => router.push("/hidratacao") },

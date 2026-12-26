@@ -151,13 +151,13 @@ test("o perfil web usa painel compacto com dados reais sem remover a experiênci
   assert.match(profile, /stats\?\.averageWaterMl/);
   assert.match(profile, /desktopCalendarGrid/);
   assert.match(profile, /desktopAreasGrid/);
-  assert.match(profile, /testID="profile-area-shelf"/);
+  assert.match(profile, /styles\.banner[\s\S]*styles\.avatarWrap[\s\S]*testID="profile-area-shelf"/);
   for (const route of ["conquistas", "meu-urso", "evolucao", "estatisticas", "anamnese", "comunidade", "rugidos", "desafios"]) {
     assert.match(profile, new RegExp(`/${route}`));
   }
 });
 
-test("a dock mobile usa transições CSS seguras no Safari e mantém quatro pilares compactos", () => {
+test("a dock mobile usa transições CSS seguras no Safari e exibe cinco destinos, incluindo Perfil", () => {
   const navigation = read("../src/components/AppNavigation.tsx");
   const config = read("../src/navigation/config.ts");
   assert.match(navigation, /function MobileDockItem/);
@@ -165,8 +165,8 @@ test("a dock mobile usa transições CSS seguras no Safari e mantém quatro pila
   assert.match(navigation, /transitionDuration: "240ms"/);
   assert.match(navigation, /transitionProperty: "background-color, transform"/);
   assert.match(navigation, /useReducedMotion\(\)/);
-  assert.match(navigation, /MOBILE_DOCK_IDS = \["home", "food", "training", "hydration"\]/);
-  assert.match(navigation, /maxWidth: 304/);
+  assert.match(navigation, /MOBILE_DOCK_IDS = \["home", "food", "training", "hydration", "profile"\]/);
+  assert.match(navigation, /maxWidth: 328/);
   assert.doesNotMatch(navigation, /dockLabelActive/);
   assert.match(config, /"food-apple-outline"/);
   assert.match(config, /"kettlebell"/);

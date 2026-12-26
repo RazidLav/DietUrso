@@ -189,8 +189,7 @@ export default function ProfileScreen() {
   const equippedTitle = findCosmetic(state.equipped.title)?.name;
   return <ScrollView style={styles.screen} contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.lg, paddingBottom: insets.bottom + spacing.xxxl }]} testID="profile-screen">
     <AreaDashboardHeader
-      title="Perfil UrsoFit"
-      subtitle="Sua toca, seu progresso e suas preferências."
+      title="Perfil"
       accent={areaColors.profile}
       onBack={() => router.back()}
       onSettings={() => setProfileMenuOpen(true)}
@@ -284,16 +283,6 @@ export default function ProfileScreen() {
     </Modal>
 
     {notice ? <View style={styles.notice}><Text style={styles.noticeText}>{notice}</Text></View> : null}
-    {!desktop ? <View style={styles.areaShelf} testID="profile-area-shelf">
-      <ProfileAreaTile icon="trophy-outline" label="Conquistas" onPress={() => router.push("/conquistas")} />
-      <ProfileAreaTile icon="teddy-bear" label="Meu Urso" onPress={() => router.push("/meu-urso")} />
-      <ProfileAreaTile icon="chart-line" label="Evolução" onPress={() => router.push("/evolucao")} />
-      <Pressable accessibilityRole="button" accessibilityLabel="Abrir mais áreas" onPress={() => setMoreAreasOpen(true)} style={styles.moreAreaTile} testID="profile-more-areas">
-        <View style={styles.stackBackTwo} /><View style={styles.stackBackOne} />
-        <View style={styles.stackFront}><MaterialDesignIcons name="plus" size={22} color={colors.onBrandPrimary} /></View>
-        <Text style={styles.areaLabel}>Mais</Text>
-      </Pressable>
-    </View> : null}
     <ResponsiveSheet visible={moreAreasOpen} title="Mais espaços da sua toca" description="Recursos sociais e metas ficam guardados aqui para manter o perfil limpo." onClose={() => setMoreAreasOpen(false)}>
       <FolderCard icon="chart-box-outline" title="Estatísticas" description="Indicadores reais por período" onPress={() => { setMoreAreasOpen(false); router.push("/estatisticas"); }} />
       <FolderCard icon="clipboard-account-outline" title="Minhas preferências" description="Anamnese privada e editável" onPress={() => { setMoreAreasOpen(false); router.push("/anamnese" as never); }} />
@@ -330,6 +319,16 @@ export default function ProfileScreen() {
         <View style={styles.actions}><Pressable style={styles.primaryButton} onPress={() => router.push("/meu-urso")}><MaterialDesignIcons name="teddy-bear" size={18} color={colors.onBrandPrimary} /><Text style={styles.primaryText}>Meu Urso</Text></Pressable><Pressable style={styles.secondaryButton} onPress={() => router.push("/conquistas")}><Text style={styles.secondaryText}>Ver jornada</Text></Pressable></View>
       </View>}
 
+    {!desktop ? <View style={styles.areaShelf} testID="profile-area-shelf">
+      <ProfileAreaTile icon="trophy-outline" label="Conquistas" onPress={() => router.push("/conquistas")} />
+      <ProfileAreaTile icon="teddy-bear" label="Meu Urso" onPress={() => router.push("/meu-urso")} />
+      <ProfileAreaTile icon="chart-line" label="Evolução" onPress={() => router.push("/evolucao")} />
+      <Pressable accessibilityRole="button" accessibilityLabel="Abrir mais áreas" onPress={() => setMoreAreasOpen(true)} style={styles.moreAreaTile} testID="profile-more-areas">
+        <View style={styles.stackBackTwo} /><View style={styles.stackBackOne} />
+        <View style={styles.stackFront}><MaterialDesignIcons name="plus" size={22} color={colors.onBrandPrimary} /></View>
+        <Text style={styles.areaLabel}>Mais</Text>
+      </Pressable>
+    </View> : null}
       <View style={[styles.sideColumn, desktop && styles.sideColumnDesktop]}>
         {editing ? <View style={[styles.card, desktop && styles.cardDesktop]} testID="profile-editor"><Text style={styles.cardTitle}>Editar vitrine</Text><Field label="Nome de exibição"><TextInput style={styles.input} value={state.profile.displayName} maxLength={50} onChangeText={(displayName) => patchProfile({ displayName })} placeholderTextColor={colors.muted} /></Field><Field label="Username"><TextInput style={styles.input} value={state.profile.username ?? ""} maxLength={24} autoCapitalize="none" onChangeText={(username) => patchProfile({ username })} placeholder="seu_username" placeholderTextColor={colors.muted} /></Field><Field label="Bio"><TextInput style={[styles.input, styles.bioInput]} multiline value={state.profile.bio} maxLength={160} onChangeText={(bio) => patchProfile({ bio })} placeholderTextColor={colors.muted} /></Field><Toggle label="Mostrar progresso numa futura vitrine pública" value={state.profile.showProgressStats} onValueChange={(showProgressStats) => patchProfile({ showProgressStats })} /><Toggle label="Mostrar sequências numa futura vitrine pública" value={state.profile.showStreakStats} onValueChange={(showStreakStats) => patchProfile({ showStreakStats })} /><View style={styles.photoActions}><Pressable style={styles.secondaryButton} onPress={choosePhoto}><Text style={styles.secondaryText}>Escolher foto</Text></Pressable>{state.profile.photoPath ? <Pressable style={styles.secondaryButton} onPress={() => void removePhoto()}><Text style={styles.dangerText}>Remover foto</Text></Pressable> : null}</View><Pressable style={[styles.primaryButton, busy && styles.disabled]} disabled={busy} onPress={() => void persist()}>{busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>Salvar perfil</Text>}</Pressable></View> : null}
 

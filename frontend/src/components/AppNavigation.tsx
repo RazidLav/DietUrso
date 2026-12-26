@@ -23,7 +23,7 @@ import WorkoutMiniPlayer from "./WorkoutMiniPlayer";
 export const DESKTOP_BREAKPOINT = breakpoints.desktop;
 export const MOBILE_DOCK_HEIGHT = 68;
 const SIDEBAR_PREFERENCE_KEY = "urso:navigation.sidebar:v2";
-const MOBILE_DOCK_IDS = ["home", "food", "training", "hydration"];
+const MOBILE_DOCK_IDS = ["home", "food", "training", "hydration", "profile"];
 type SidebarMode = "expanded" | "compact" | "hidden";
 
 export default function AppNavigation({ children }: { children: React.ReactNode }) {
@@ -120,11 +120,6 @@ function DesktopTopbar({ pathname }: { pathname: string }) {
     </View>
     <View style={styles.desktopTopbarActions}>
       <Pressable accessibilityRole="button" accessibilityLabel="Abrir conquistas" onPress={() => navigate(router, "/conquistas")} style={({ pressed }) => [styles.desktopTopbarButton, pressed && styles.pressed]}><MaterialDesignIcons name="bell-outline" size={20} color={colors.onSurfaceSecondary} /></Pressable>
-      <Pressable accessibilityRole="button" accessibilityLabel="Abrir perfil" onPress={() => navigate(router, "/perfil")} style={({ pressed }) => [styles.desktopProfileButton, pressed && styles.pressed]}>
-        <Image source={require("../../assets/images/mascot-whey.jpg")} style={styles.desktopProfileAvatar} />
-        <Text style={styles.desktopProfileText}>Minha toca</Text>
-        <MaterialDesignIcons name="chevron-down" size={16} color={colors.onSurfaceTertiary} />
-      </Pressable>
     </View>
   </View>;
 }
@@ -238,7 +233,7 @@ const styles = StyleSheet.create({
   mobileNav: { flexShrink: 0, zIndex: zIndex.navigation, alignItems: "center", paddingHorizontal: spacing.sm, backgroundColor: colors.surface },
   dock: {
     width: "100%",
-    maxWidth: 304,
+    maxWidth: 328,
     minHeight: 70,
     flexDirection: "row",
     alignItems: "center",
@@ -253,7 +248,7 @@ const styles = StyleSheet.create({
       ? ({ boxShadow: "0 10px 30px rgba(0,0,0,.28)" } as never)
       : { shadowColor: "#000000", shadowOffset: { width: 0, height: 7 }, shadowOpacity: 0.28, shadowRadius: 14, elevation: 10 }),
   },
-  dockItem: { width: 58, height: 56, flexGrow: 0, flexShrink: 0, overflow: "hidden", borderRadius: radius.pill, backgroundColor: "transparent", transform: [{ scale: 0.96 }] },
+  dockItem: { width: 58, height: 56, flexGrow: 0, flexShrink: 1, overflow: "hidden", borderRadius: radius.pill, backgroundColor: "transparent", transform: [{ scale: 0.96 }] },
   dockItemActive: { backgroundColor: colors.brandPrimary, transform: [{ scale: 1 }] },
   dockPressable: { flex: 1, alignItems: "center", justifyContent: "center" },
   dockIcon: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: radius.pill },
@@ -295,9 +290,6 @@ const styles = StyleSheet.create({
   desktopSearchInput: { flex: 1, minWidth: 0, color: colors.onSurface, fontSize: 11, outlineStyle: "none" } as never,
   desktopTopbarActions: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: spacing.sm },
   desktopTopbarButton: { width: 38, height: 38, alignItems: "center", justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.surfaceInteractive },
-  desktopProfileButton: { minHeight: 40, flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingHorizontal: spacing.xs, paddingRight: spacing.sm, borderRadius: radius.pill, backgroundColor: colors.surfaceInteractive },
-  desktopProfileAvatar: { width: 32, height: 32, borderRadius: radius.pill },
-  desktopProfileText: { color: colors.onSurface, fontSize: 10, fontWeight: "800" },
   desktopCanvas: { flex: 1, width: "100%", maxWidth: layout.editorMax, alignSelf: "center", overflow: "hidden", backgroundColor: colors.surface },
   pressed: { opacity: 0.72 },
 });

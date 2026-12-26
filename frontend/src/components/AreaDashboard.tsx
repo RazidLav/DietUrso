@@ -20,7 +20,7 @@ export function AreaDashboardHeader({
   subtitle?: string;
   accent: string;
   onBack?: () => void;
-  onSettings: () => void;
+  onSettings?: () => void;
   settingsLabel?: string;
   settingsIcon?: string;
   settingsTestID?: string;
@@ -41,7 +41,7 @@ export function AreaDashboardHeader({
         {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
       </View>
       <View style={styles.headerActions}>
-        <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} style={styles.roundButton} testID={settingsTestID}><MaterialDesignIcons name={settingsIcon as never} size={23} color={colors.onSurface} /></Pressable>
+        {onSettings ? <Pressable accessibilityRole="button" accessibilityLabel={settingsLabel} onPress={onSettings} style={styles.roundButton} testID={settingsTestID}><MaterialDesignIcons name={settingsIcon as never} size={23} color={colors.onSurface} /></Pressable> : null}
         {actions.length ? <Pressable accessibilityRole="button" accessibilityLabel={`Adicionar em ${title}`} accessibilityState={{ expanded: open }} onPress={() => setOpen(true)} style={[styles.roundButton, { backgroundColor: accent }]} testID="area-dashboard-add"><MaterialDesignIcons name="plus" size={27} color={colors.onBrandPrimary} /></Pressable> : null}
       </View>
     </View>
