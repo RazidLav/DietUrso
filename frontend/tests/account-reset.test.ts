@@ -15,7 +15,8 @@ test("uma conta diferente sem snapshot começa limpa em vez de herdar dados loca
 test("o Perfil oferece reset reforçado e mantém a conta ativa", () => {
   const profile = source("app/perfil.tsx");
   const sync = source("src/cloud/cloudSync.ts");
-  assert.match(profile, /profile-menu-reset/);
+  assert.doesNotMatch(profile, /profile-menu-reset/);
+  assert.ok(source("app/(tabs)/ajustes.tsx").includes('path="/perfil?painel=progresso" danger'));
   assert.match(profile, /Digite ZERAR para confirmar/);
   assert.match(profile, /resetUserData/);
   assert.match(profile, /A conta e o login continuam ativos/);

@@ -87,7 +87,7 @@ export const NAVIGATION: NavigationSection[] = [
       item("profile-challenges", "Desafios", "flag-checkered", "/desafios"),
       item("profile-achievements", "Conquistas", "trophy-outline", "/conquistas"),
       item("profile-progress", "Progresso", "chart-box-outline", "/estatisticas"),
-      item("profile-settings", "Configurações", "cog-outline", "/ajustes", ["/ajustes"], "Ajustes"),
+      item("profile-settings", "Ajustes", "cog-outline", "/ajustes", ["/ajustes"], "Ajustes"),
     ],
   },
 ];

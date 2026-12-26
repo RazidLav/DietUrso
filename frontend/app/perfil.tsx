@@ -1,5 +1,5 @@
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
-import { useFocusEffect, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -38,6 +38,7 @@ const CONTENT_AREAS: { id: ProfileContentArea; label: string }[] = [{ id: "worko
 
 export default function ProfileScreen() {
   const router = useRouter();
+  const { painel } = useLocalSearchParams<{ painel?: string }>();
   const insets = useSafeAreaInsets();
   const responsive = useResponsiveLayout();
   const desktop = responsive.width >= breakpoints.tablet;
@@ -142,6 +143,13 @@ export default function ProfileScreen() {
     void persistFeatured(next);
   };
 
+  useEffect(() => {
+    if (loadState !== "success" || !painel) return;
+    if (painel === "editar") setEditing(true);
+    if (painel === "progresso") setResetOpen(true);
+    router.setParams({ painel: undefined });
+  }, [loadState, painel, router]);
+
   const editProfile = () => {
     setProfileMenuOpen(false);
     setEditing(true);
@@ -212,11 +220,11 @@ export default function ProfileScreen() {
             accessibilityRole="menuitem"
             style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]}
             onPress={() => { setProfileMenuOpen(false); router.push("/ajustes" as never); }}
-            testID="profile-menu-sync"
+            testID="profile-menu-settings"
           >
-            <View style={styles.menuIcon}><MaterialDesignIcons name="cloud-sync-outline" size={19} color={colors.brandPrimary} /></View>
+            <View style={styles.menuIcon}><MaterialDesignIcons name="cog-outline" size={19} color={colors.brandPrimary} /></View>
             <View style={styles.menuCopy}>
-              <Text style={styles.menuText}>Conta e sincronização</Text>
+              <Text style={styles.menuText}>Ajustes</Text>
               <Text style={styles.menuHint}>
                 {!cloud.configured
                   ? "Nuvem indisponível neste build"
@@ -225,7 +233,7 @@ export default function ProfileScreen() {
                       ? "Sincronizando agora…"
                       : cloud.lastSyncAt
                         ? `Sincronizado às ${new Date(cloud.lastSyncAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}`
-                        : "Conectado · toque para sincronizar"
+                        : "Conta conectada"
                     : "Entre para usar em outros aparelhos"}
               </Text>
             </View>
@@ -238,11 +246,6 @@ export default function ProfileScreen() {
               <Text style={styles.menuText}>Painel administrativo</Text>
             </Pressable>
           </> : null}
-          <View style={styles.menuDivider} />
-          <Pressable accessibilityRole="menuitem" style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed]} onPress={() => { setProfileMenuOpen(false); setResetPhrase(""); setResetOpen(true); }} testID="profile-menu-reset">
-            <View style={[styles.menuIcon, styles.logoutIcon]}><MaterialDesignIcons name="backup-restore" size={19} color={colors.error} /></View>
-            <Text style={styles.logoutText}>Zerar progresso</Text>
-          </Pressable>
           <View style={styles.menuDivider} />
           <Pressable accessibilityRole="menuitem" disabled={signingOut} style={({ pressed }) => [styles.menuItem, pressed && styles.menuItemPressed, signingOut && styles.disabled]} onPress={() => void signOut()} testID="profile-menu-logout">
             <View style={[styles.menuIcon, styles.logoutIcon]}>{signingOut ? <ActivityIndicator size="small" color={colors.error} /> : <MaterialDesignIcons name="logout" size={19} color={colors.error} />}</View>
@@ -319,6 +322,9 @@ export default function ProfileScreen() {
         <View style={styles.actions}><Pressable style={styles.primaryButton} onPress={() => router.push("/meu-urso")}><MaterialDesignIcons name="teddy-bear" size={18} color={colors.onBrandPrimary} /><Text style={styles.primaryText}>Meu Urso</Text></Pressable><Pressable style={styles.secondaryButton} onPress={() => router.push("/conquistas")}><Text style={styles.secondaryText}>Ver jornada</Text></Pressable></View>
       </View>}
 
+        {editing ? <View style={[styles.card, desktop && styles.cardDesktop]} testID="profile-editor"><Text style={styles.cardTitle}>Editar vitrine</Text><Field label="Nome de exibição"><TextInput style={styles.input} value={state.profile.displayName} maxLength={50} onChangeText={(displayName) => patchProfile({ displayName })} placeholderTextColor={colors.muted} /></Field><Field label="Username"><TextInput style={styles.input} value={state.profile.username ?? ""} maxLength={24} autoCapitalize="none" onChangeText={(username) => patchProfile({ username })} placeholder="seu_username" placeholderTextColor={colors.muted} /></Field><Field label="Bio"><TextInput style={[styles.input, styles.bioInput]} multiline value={state.profile.bio} maxLength={160} onChangeText={(bio) => patchProfile({ bio })} placeholderTextColor={colors.muted} /></Field><Toggle label="Mostrar progresso numa futura vitrine pública" value={state.profile.showProgressStats} onValueChange={(showProgressStats) => patchProfile({ showProgressStats })} /><Toggle label="Mostrar sequências numa futura vitrine pública" value={state.profile.showStreakStats} onValueChange={(showStreakStats) => patchProfile({ showStreakStats })} /><View style={styles.photoActions}><Pressable style={styles.secondaryButton} onPress={choosePhoto}><Text style={styles.secondaryText}>Escolher foto</Text></Pressable>{state.profile.photoPath ? <Pressable style={styles.secondaryButton} onPress={() => void removePhoto()}><Text style={styles.dangerText}>Remover foto</Text></Pressable> : null}</View><Pressable style={[styles.primaryButton, busy && styles.disabled]} disabled={busy} onPress={() => void persist()}>{busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>Salvar perfil</Text>}</Pressable></View> : null}
+
+        {editing ? <View style={[styles.card, desktop && styles.cardDesktop]} testID="profile-privacy-editor"><Text style={styles.cardTitle}>Privacidade social</Text><Text style={styles.muted}>Tudo começa privado. Escolha quem pode ver cada parte.</Text><Text style={styles.label}>PERFIL</Text><View style={styles.achievementChoices}>{VISIBILITY.map((option) => <Pressable key={option.id} style={[styles.choice, state.profile.profileVisibility === option.id && styles.choiceActive]} onPress={() => patchProfile({ profileVisibility: option.id })}><Text style={[styles.choiceText, state.profile.profileVisibility === option.id && styles.choiceTextActive]}>{option.label}</Text></Pressable>)}</View>{CONTENT_AREAS.map((area) => <View key={area.id} style={styles.toggle}><Text style={styles.toggleText}>{area.label}</Text><View style={styles.achievementChoices}>{VISIBILITY.map((option) => <Pressable accessibilityLabel={`${area.label}: ${option.label}`} key={option.id} style={[styles.choice, state.profile.contentVisibility[area.id] === option.id && styles.choiceActive]} onPress={() => patchProfile({ contentVisibility: { ...state.profile.contentVisibility, [area.id]: option.id } })}><Text style={[styles.choiceText, state.profile.contentVisibility[area.id] === option.id && styles.choiceTextActive]}>{option.label}</Text></Pressable>)}</View></View>)}</View> : null}
     {!desktop ? <View style={styles.areaShelf} testID="profile-area-shelf">
       <ProfileAreaTile icon="trophy-outline" label="Conquistas" onPress={() => router.push("/conquistas")} />
       <ProfileAreaTile icon="teddy-bear" label="Meu Urso" onPress={() => router.push("/meu-urso")} />
@@ -330,9 +336,6 @@ export default function ProfileScreen() {
       </Pressable>
     </View> : null}
       <View style={[styles.sideColumn, desktop && styles.sideColumnDesktop]}>
-        {editing ? <View style={[styles.card, desktop && styles.cardDesktop]} testID="profile-editor"><Text style={styles.cardTitle}>Editar vitrine</Text><Field label="Nome de exibição"><TextInput style={styles.input} value={state.profile.displayName} maxLength={50} onChangeText={(displayName) => patchProfile({ displayName })} placeholderTextColor={colors.muted} /></Field><Field label="Username"><TextInput style={styles.input} value={state.profile.username ?? ""} maxLength={24} autoCapitalize="none" onChangeText={(username) => patchProfile({ username })} placeholder="seu_username" placeholderTextColor={colors.muted} /></Field><Field label="Bio"><TextInput style={[styles.input, styles.bioInput]} multiline value={state.profile.bio} maxLength={160} onChangeText={(bio) => patchProfile({ bio })} placeholderTextColor={colors.muted} /></Field><Toggle label="Mostrar progresso numa futura vitrine pública" value={state.profile.showProgressStats} onValueChange={(showProgressStats) => patchProfile({ showProgressStats })} /><Toggle label="Mostrar sequências numa futura vitrine pública" value={state.profile.showStreakStats} onValueChange={(showStreakStats) => patchProfile({ showStreakStats })} /><View style={styles.photoActions}><Pressable style={styles.secondaryButton} onPress={choosePhoto}><Text style={styles.secondaryText}>Escolher foto</Text></Pressable>{state.profile.photoPath ? <Pressable style={styles.secondaryButton} onPress={() => void removePhoto()}><Text style={styles.dangerText}>Remover foto</Text></Pressable> : null}</View><Pressable style={[styles.primaryButton, busy && styles.disabled]} disabled={busy} onPress={() => void persist()}>{busy ? <ActivityIndicator color={colors.onBrandPrimary} /> : <Text style={styles.primaryText}>Salvar perfil</Text>}</Pressable></View> : null}
-
-        {editing ? <View style={[styles.card, desktop && styles.cardDesktop]} testID="profile-privacy-editor"><Text style={styles.cardTitle}>Privacidade social</Text><Text style={styles.muted}>Tudo começa privado. Escolha quem pode ver cada parte.</Text><Text style={styles.label}>PERFIL</Text><View style={styles.achievementChoices}>{VISIBILITY.map((option) => <Pressable key={option.id} style={[styles.choice, state.profile.profileVisibility === option.id && styles.choiceActive]} onPress={() => patchProfile({ profileVisibility: option.id })}><Text style={[styles.choiceText, state.profile.profileVisibility === option.id && styles.choiceTextActive]}>{option.label}</Text></Pressable>)}</View>{CONTENT_AREAS.map((area) => <View key={area.id} style={styles.toggle}><Text style={styles.toggleText}>{area.label}</Text><View style={styles.achievementChoices}>{VISIBILITY.map((option) => <Pressable accessibilityLabel={`${area.label}: ${option.label}`} key={option.id} style={[styles.choice, state.profile.contentVisibility[area.id] === option.id && styles.choiceActive]} onPress={() => patchProfile({ contentVisibility: { ...state.profile.contentVisibility, [area.id]: option.id } })}><Text style={[styles.choiceText, state.profile.contentVisibility[area.id] === option.id && styles.choiceTextActive]}>{option.label}</Text></Pressable>)}</View></View>)}</View> : null}
 
         <View style={[styles.card, desktop && styles.cardDesktop]}>
           <View style={styles.cardHeading}><Text style={styles.cardTitle}>Destaques</Text><Text style={styles.counter}>{featured.length}/3</Text></View>

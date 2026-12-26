@@ -16,18 +16,22 @@ export default function AjustesScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }} testID="ajustes-screen">
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <Text style={styles.eyebrow}>AJUSTES</Text>
+
         <View style={styles.headerRow}>
-          <Text style={styles.title}>Configurações</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel="Voltar" style={styles.back} onPress={() => router.canGoBack() ? router.back() : router.replace("/perfil")}>
+            <MaterialDesignIcons name="arrow-left" size={23} color={colors.onSurface} />
+          </Pressable>
+          <Text accessibilityRole="header" style={styles.title}>Ajustes</Text>
         </View>
       </View>
 
       <ScrollView contentContainerStyle={{
-        padding: spacing.lg,
+        width: "100%", maxWidth: 760, alignSelf: "center", padding: spacing.lg,
         paddingBottom: FLOATING_TAB_HEIGHT + Math.max(insets.bottom, FLOATING_TAB_MARGIN) + spacing.xl,
         gap: spacing.sm,
       }}>
-        <CloudSyncCard />
+        <Setting icon="account-lock-outline" title="Perfil e privacidade" hint="Foto, nome, biografia e visibilidade" path="/perfil?painel=editar" />
+        <Setting icon="clipboard-account-outline" title="Minhas preferências" hint="Anamnese e objetivos pessoais" path="/anamnese" />
 
         <View style={styles.appearance} testID="appearance-settings">
           <View style={styles.appearanceHeader}>
@@ -40,54 +44,38 @@ export default function AjustesScreen() {
           <Text style={styles.themeSyncHint}>A escolha é aplicada agora, salva neste aparelho e sincronizada com sua conta.</Text>
         </View>
 
-        <Pressable
-          style={styles.statsShortcut}
-          onPress={() => router.push("/conquistas")}
-          testID="ajustes-achievements-shortcut"
-        >
-          <View style={[styles.statsIconWrap, { backgroundColor: withAlpha(colors.brandTertiary, "22") }]}>
-            <MaterialDesignIcons name="trophy-outline" size={22} color={colors.brandTertiary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.statsTitle}>Caverna de Troféus</Text>
-            <Text style={styles.statsDesc}>Níveis, XP, sequências e conquistas</Text>
-          </View>
-          <MaterialDesignIcons name="chevron-right" size={22} color={colors.onSurfaceTertiary} />
-        </Pressable>
-
-        <Pressable
-          style={styles.statsShortcut}
-          onPress={() => router.push("/estatisticas")}
-          testID="ajustes-stats-shortcut"
-        >
-          <View style={styles.statsIconWrap}>
-            <MaterialDesignIcons name="chart-line" size={22} color={colors.brandPrimary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.statsTitle}>Estatísticas</Text>
-            <Text style={styles.statsDesc}>Histórico de refeições e atividade</Text>
-          </View>
-          <MaterialDesignIcons name="chevron-right" size={22} color={colors.onSurfaceTertiary} />
-        </Pressable>
-
-        <Pressable
-          style={styles.statsShortcut}
-          onPress={() => router.push("/treinos")}
-          testID="ajustes-training-shortcut"
-        >
-          <View style={[styles.statsIconWrap, { backgroundColor: withAlpha(colors.brandPrimary, "22") }]}>
-            <MaterialDesignIcons name="arm-flex-outline" size={22} color={colors.brandPrimary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.statsTitle}>Treinos completos</Text>
-            <Text style={styles.statsDesc}>Planos, sessões, exercícios e evolução</Text>
-          </View>
-          <MaterialDesignIcons name="chevron-right" size={22} color={colors.onSurfaceTertiary} />
-        </Pressable>
-
+        <Text style={styles.section}>Minha rotina</Text>
+        <Setting icon="silverware-fork-knife" title="Alimentação" hint="Escolher ou editar o plano alimentar" path="/planos-alimentares" />
+        <Setting icon="cart-outline" title="Compras" hint="Período, quantidades e substituições" path="/compras" />
+        <Setting icon="water-outline" title="Hidratação" hint="Meta, horários, fuso e lembretes" path="/hidratacao-config" />
+        <Setting icon="bottle-soda-outline" title="Recipientes" hint="Garrafas, copos e volumes" path="/hidratacao-recipientes" />
+        <Setting icon="dumbbell" title="Treinos" hint="Planos, horários e modelos de treino" path="/treinos-planos" />
+        <Setting icon="weight-lifter" title="Exercícios" hint="Exercícios pessoais e favoritos" path="/treinos-exercicios" />
+        <Text style={styles.section}>Conta e sincronização</Text>
+        <CloudSyncCard />
+        <Text style={styles.section}>Dados</Text>
+        <Setting icon="backup-restore" title="Zerar progresso" hint="Apaga registros e conquistas. Exige confirmação." path="/perfil?painel=progresso" danger />
       </ScrollView>
     </View>
   );
+}
+
+function Setting({ icon, title, hint, path, danger }: {
+  icon: React.ComponentProps<typeof MaterialDesignIcons>["name"];
+  title: string; hint: string; path: string; danger?: boolean;
+}) {
+  const router = useRouter();
+  return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityHint={hint}
+    onPress={() => router.push(path as never)} style={({ pressed }) => [styles.statsShortcut, pressed && { opacity: 0.72 }]}>
+    <View style={[styles.appearanceIcon, danger && { backgroundColor: withAlpha(colors.error, 0.1) }]}>
+      <MaterialDesignIcons name={icon} size={22} color={danger ? colors.error : colors.brandPrimary} />
+    </View>
+    <View style={{ flex: 1 }}>
+      <Text style={[styles.statsTitle, danger && { color: colors.error }]}>{title}</Text>
+      <Text style={styles.statsDesc}>{hint}</Text>
+    </View>
+    <MaterialDesignIcons name="chevron-right" size={21} color={colors.onSurfaceTertiary} />
+  </Pressable>;
 }
 
 function ThemeChoice({ theme, selected, onPress }: { theme: ThemePreference; selected: boolean; onPress: () => void }) {
@@ -114,11 +102,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  section: { color: colors.onSurface, marginTop: spacing.lg, marginBottom: spacing.xs, fontSize: 17, fontWeight: "800" },
+  back: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   eyebrow: { color: colors.brandPrimary, fontSize: 11, fontWeight: "800", letterSpacing: 1.5 },
   headerRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: spacing.sm,
     marginTop: 2,
   },
   title: { color: colors.onSurface, fontSize: 20, fontWeight: "800" },

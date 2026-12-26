@@ -132,8 +132,11 @@ test("o perfil reúne edição, sincronização e logout em um menu compacto", (
   const profile = read("../app/perfil.tsx");
   assert.match(profile, /settingsLabel="Abrir menu do perfil"/);
   assert.match(profile, /testID="profile-menu-edit"/);
-  assert.match(profile, /testID="profile-menu-sync"/);
-  assert.match(profile, /Conta e sincronização/);
+  assert.match(profile, /testID="profile-menu-settings"/);
+  assert.match(profile, />Ajustes<\/Text>/);
+  const settings = read("../app/(tabs)/ajustes.tsx");
+  for (const path of ["perfil?painel=editar", "anamnese", "hidratacao-config", "hidratacao-recipientes", "planos-alimentares", "compras", "treinos-planos", "treinos-exercicios"]) assert.ok(settings.includes('path="/' + path + '"'));
+  assert.match(settings, /<CloudSyncCard/);
   assert.match(profile, /router\.push\("\/ajustes"/);
   assert.match(profile, /subscribeCloudStatus\(setCloud\)/);
   assert.match(profile, /testID="profile-menu-logout"/);
