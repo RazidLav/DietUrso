@@ -124,3 +124,47 @@ export function menu(count:number,times:string[],picks:Picks,portions:Portions,i
   });
   return {id,name:"Meu cardápio · "+count+" refeições",description:"Modelo diário editável com os alimentos selecionados.",archived:false,createdAt:now,updatedAt:now,meals};
 }
+export const routineGoals = {
+  loss: { label: "Emagrecer", detail: "Caminhadas e força na semana. Nas refeições principais, destaque para legumes e verduras." },
+  muscle: { label: "Ganhar massa", detail: "Mais dias de musculação e refeições principais com porções maiores de proteína e base." },
+  maintain: { label: "Manter o peso", detail: "Força e caminhada, com porções de referência do catálogo." },
+  endurance: { label: "Melhorar o condicionamento", detail: "Mais sessões aeróbicas e dois dias de musculação." },
+} as const;
+export type RoutineGoal = keyof typeof routineGoals;
+
+export function suggestedWeek(goal: RoutineGoal): Slot[] {
+  const strength: Slot = { activity: 3, days: goal === "muscle" ? [1, 3, 5] : [1, 4], time: "07:00", minutes: goal === "muscle" ? "40" : "30" };
+  const walking: Slot = { activity: 0, days: goal === "endurance" ? [2, 3, 5, 6, 0] : goal === "loss" ? [2, 3, 5] : [2, 6], time: "07:00", minutes: "30" };
+  return [strength, walking];
+}
+
+export function suggestedIngredients(goal: RoutineGoal, count: number): Picks {
+  const picks = [
+    ["Arroz cozido", "Batata-doce"],
+    goal === "muscle" ? ["Frango cozido", "Patinho moído PRONTO"] : ["Frango cozido", "Feijão"],
+    ["Verduras e legumes", "Salada"],
+    ["Aveia", "Cuscuz cozido", "Pão francês"],
+    ["Iogurte natural desnatado", "Ovo", "Leite desnatado"],
+    ["Banana-prata", "Mamão", "Melancia"],
+    [],
+  ];
+  return picks.map((group, index) => index >= 3 && index < 6 ? group.slice(0, count - 2) : group);
+}
+
+export function suggestedPortions(plan: Plan, goal: RoutineGoal): Portions {
+  const portions: Portions = {};
+  for (const meal of plan.meals) {
+    if (meal.type !== "almoco" && meal.type !== "jantar") continue;
+    const [base, protein, vegetables] = meal.options[0].foods;
+    if (goal === "loss") {
+      portions[vegetables.id] = String(Math.round(vegetables.quantity * 1.25));
+      portions[base.id] = String(Math.round(base.quantity * 0.85));
+    }
+    if (goal === "muscle") {
+      for (const food of [base, protein]) {
+        if (food.unit === "g") portions[food.id] = String(Math.round(food.quantity * 1.25));
+      }
+    }
+  }
+  return portions;
+}

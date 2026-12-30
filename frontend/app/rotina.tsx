@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, withAlpha } from "../src/theme";
@@ -8,7 +8,7 @@ import { getCloudStatus, subscribeCloudStatus } from "../src/cloud/cloudSync";
 import { localDate, uid } from "../src/training/calculations";
 import { saveGeneratedWorkout } from "../src/store/trainingStore";
 import { updatePlan } from "../src/store/planStore";
-import { activities, days, estimate, groups, menu, menuError, menus, pantry, prescription, quantity, scheduleError, templates, workout, type Slot, type Portions } from "../src/routine";
+import { activities, days, estimate, groups, menu, menuError, menus, pantry, prescription, quantity, scheduleError, templates, workout, type Slot, type Portions, routineGoals, suggestedWeek, suggestedIngredients, suggestedPortions, type RoutineGoal } from "../src/routine";
 import type { Plan } from "../src/types/plan";
 
 function Button({label,press,primary=false,active,disabled=false}:{label:string;press:()=>void;primary?:boolean;active?:boolean;disabled?:boolean}){
@@ -35,6 +35,10 @@ export default function Routine(){
   const [step,go]=useState(0),[weight,setWeight]=useState(""),[slots,setSlots]=useState<Slot[]>([blank()]);
   const [count,setCount]=useState(4),[times,setTimes]=useState(templates.map(t=>t[2]));
   const [picks,setPicks]=useState<string[][]>(groups.map(()=>[])),[portions,setPortions]=useState<Portions>({});
+  const [automatic,setAutomatic]=useState(false);
+  const [goal,setGoal]=useState<RoutineGoal>("maintain");
+  const [sourcesOpen,setSourcesOpen]=useState(false);
+  const [calorieReference,setCalorieReference]=useState("");
   const [reviewed,review]=useState(false);
   const [note,setNote]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const [ready,setReady]=useState(getCloudStatus().readyForData),[loaded,setLoaded]=useState(false);
@@ -57,7 +61,7 @@ export default function Routine(){
   const kg=quantity(weight);
   const trainingSteps = slots.flatMap((_, index) => [100 + index * 3, 101 + index * 3, 102 + index * 3]);
   const foodSteps = groups.flatMap((_, index) => count === 2 && index >= 3 && index < 6 ? [] : [30 + index]);
-  const steps = [0, ...(train ? [1, ...trainingSteps] : []), ...(diet ? [2, 20, ...foodSteps] : []), 3];
+  const steps = [0, ...(automatic ? [5] : []), ...(train ? [1, ...trainingSteps] : []), ...(diet ? [2, 20, ...foodSteps] : []), 3];
   const slotIndex = Math.floor((step - 100) / 3);
   const slotStage = (step - 100) % 3;
   const foodIndex = step - 30;
@@ -65,7 +69,7 @@ export default function Routine(){
   const title = currentSlot ? [
     "Qual atividade você quer fazer?", "Em quais dias?", "Qual horário funciona para você?"
   ][slotStage] : foodSteps.includes(step) ? groups[foodIndex][0] :
-    step === 20 ? "A que horas você come?" : ["Monte sua rotina", "Quer estimar seu gasto?", "Quantas refeições por dia?", "Confira os planos", "Tudo pronto"][step];
+    step === 5 ? "Qual é seu objetivo?" : step === 20 ? "A que horas você come?" : ["Monte sua rotina", "Quer estimar seu gasto?", "Quantas refeições por dia?", "Confira os planos", "Tudo pronto"][step];
   const progress = step === 4 ? 100 : 100 * (steps.indexOf(step) + 1) / steps.length;
   const change=(n:number)=>{review(false);setError("");go(n);scroll.current?.scrollTo({y:0,animated:false})};
   const patch=(i:number,p:Partial<Slot>)=>setSlots(xs=>xs.map((x,k)=>k===i?{...x,...p}:x));
@@ -80,7 +84,9 @@ export default function Routine(){
   let base:Plan|undefined, draft:Plan|undefined, portionError="";
   if(step===3&&diet){
     base=menu(count,times,picks,{},ids.diet,ids.now);
-    try{draft=menu(count,times,picks,portions,ids.diet,ids.now)}catch(e){portionError=(e as Error).message}
+    const defaults = automatic ? suggestedPortions(base, goal) : {};
+    if (automatic) base = menu(count,times,picks,defaults,ids.diet,ids.now);
+    try{draft=menu(count,times,picks,{...defaults,...portions},ids.diet,ids.now)}catch(e){portionError=(e as Error).message}
   }
   const week=step===3&&train?workout(slots,ids.train,ids.now,localDate()):undefined;
   const save=async()=>{
@@ -108,6 +114,14 @@ export default function Routine(){
     <Text accessibilityRole="header" style={s.title}>{title}</Text>
     {!loaded||!ready?<Text style={s.text}>Preparando sua conta…</Text>:<>
     {step===0&&<>
+      <Card title="Como você quer montar?">
+        <Button label="Gerar sugestões para meu objetivo" active={automatic} press={()=>{setAutomatic(true);setPortions({})}}/>
+        <Button label="Montar manualmente" active={!automatic} press={()=>{setAutomatic(false);setPortions({})}}/>
+        <View style={s.row}>
+          <Button label="Planos e importação de dieta" press={()=>router.push("/planos-alimentares" as never)}/>
+          <Button label="Planos e importação de treino" press={()=>router.push("/treinos-planos" as never)}/>
+        </View>
+      </Card>
       <Card title="O que você quer montar?">
         <Text style={s.text}>Selecione uma ou duas opções. Você pode revisar tudo antes de salvar.</Text>
         <Button label="Treino semanal" active={train} press={()=>setTrain(!train)}/>
@@ -116,6 +130,20 @@ export default function Routine(){
       {note?<Card title="Suas observações"><Text style={s.text}>{note}</Text></Card>:null}
       <Text style={s.text}>Os modelos não interpretam lesões, alergias ou restrições anotadas no perfil. Escolha só atividades e alimentos adequados para você. Mantenha as orientações do seu profissional.</Text>
     </>}
+    {step===5&&<Card title="Sugestões para adultos">
+      {(Object.keys(routineGoals) as RoutineGoal[]).map(key=><View key={key} style={s.choices}>
+        <Button label={routineGoals[key].label} active={goal===key} press={()=>setGoal(key)}/>
+        <Text style={s.text}>{routineGoals[key].detail}</Text>
+      </View>)}
+      <Text style={s.text}>Revise atividades e ingredientes antes de usar. A seleção do objetivo ajusta o modelo inicial. Para emagrecer ou ganhar massa, as necessidades de energia dependem de cada pessoa.</Text>
+      <Button label={sourcesOpen?"Ocultar referências":"Ver referências"} press={()=>setSourcesOpen(!sourcesOpen)}/>
+      {sourcesOpen && <View style={s.choices}>
+        <Button label="Guia Alimentar brasileiro" press={()=>void Linking.openURL("https://bvsms.saude.gov.br/bvs/publicacoes/guia_alimentar_populacao_brasileira_2ed.pdf")}/>
+        <Button label="Atividade física para adultos · CDC" press={()=>void Linking.openURL("https://www.cdc.gov/physical-activity-basics/guidelines/adults.html")}/>
+        {train && <Button label="Compendium · estimativas de gasto" press={()=>void Linking.openURL("https://pacompendium.com/")}/>}
+      </View>}
+      {diet&&<View style={s.row}><Field label="Meta que você já usa (kcal/dia, opcional)" value={calorieReference} change={setCalorieReference}/></View>}
+    </Card>}
     {step===1&&<>
       <Card title="Estimativa de energia">
         <View style={s.row}><Field label="Peso em kg (opcional)" value={weight} change={setWeight}/></View>
@@ -148,14 +176,14 @@ export default function Routine(){
     </Card>}
     {step===2&&<View style={s.choices}>{[2,3,4,5,6].map(n=>
       <Button key={n} label={n+" refeições"} active={n===count} press={()=>{
-        setCount(n);setPortions({});setPicks(picks.map((p,i)=>i===6?p.filter(x=>n>2||x!=="Amendoim"):p.slice(0,i<3?2:n-2)));
+        setCount(n);setPortions({});setPicks(automatic ? suggestedIngredients(goal,n) : picks.map((p,i)=>i===6?p.filter(x=>n>2||x!=="Amendoim"):p.slice(0,i<3?2:n-2)));
       }}/>
     )}</View>}
     {step===20&&<Card title="Horários das refeições">
       <View style={s.choices}>{menus[count].map(i=><Field key={i} clock label={templates[i][0]} value={times[i]} change={v=>setTimes(times.map((t,k)=>k===i?v:t))}/>)}</View>
     </Card>}
     {foodSteps.includes(step)&&<>
-      <Text style={s.text}>Marque os ingredientes que você tem e pode consumir.</Text>
+      <Text style={s.text}>Toque para escolher ou trocar ingredientes. Use apenas alimentos adequados para você.</Text>
       {groups.map(([title,...foods],i)=>i!==foodIndex?null:<View style={s.choices} key={title}>
         {i<6&&<Text style={s.text}>Escolha até {i<3?2:count-2} · {picks[i].length} selecionado(s)</Text>}
         <View style={s.row}>{foods.filter(n=>pantry[n]&&(count!==2||n!=="Amendoim")).map(n=><Button key={n} label={n} active={picks[i].includes(n)} disabled={i<6&&!picks[i].includes(n)&&picks[i].length>=(i<3?2:count-2)}
@@ -178,9 +206,11 @@ export default function Routine(){
       {kg>0&&<Text style={s.text}>Compendium of Physical Activities 2024 · MET × peso em kg × horas. Não representa seu gasto diário total.</Text>}
     </Card>}
     {base&&<Card title="Modelo para um dia">
+      {automatic && +calorieReference>0 && <Text style={s.text}>Meta informada: {+calorieReference} kcal/dia. Compare com a soma abaixo e ajuste as porções se precisar.</Text>}
       <Text style={s.text}>Porções de exemplo do catálogo UrsoFit. Ajuste abaixo. A soma não é uma meta calórica nem garante todas as suas necessidades.</Text>
       {base.meals.map((m,i)=><View key={m.id} style={s.group}>
         <Text style={s.label}>{m.suggestedTime} · {m.name}</Text>
+        <View style={s.row}>{m.options[0].foods.map(food=><Text key={food.id} style={s.ingredient}>{food.name}</Text>)}</View>
         <View style={s.row}>{m.options[0].foods.map(f=><Field key={f.id} label={f.name+" ("+f.unit+")"} value={portions[f.id]??String(f.quantity)}
           change={v=>{review(false);setPortions(prev=>({...prev,[f.id]:v}))}}/>)}</View>
         {draft&&<Text style={s.text}>≈ {Math.round(draft.meals[i].options[0].foods.reduce((n,f)=>n+(f.kcal??0),0))} kcal</Text>}
@@ -197,7 +227,14 @@ export default function Routine(){
       {saved.train&&<Text style={s.text}>Treino salvo.</Text>}
       {!!(error||portionError)&&<Text accessibilityRole="alert" style={s.error}>{error||portionError}</Text>}
       <Button primary disabled={busy||!!portionError||(step===3&&diet&&!reviewed)} label={busy?"Salvando…":step===3?"Salvar minha rotina":steps[steps.indexOf(step)+1]===3?"Gerar prévia":"Continuar"}
-        press={()=>{if(issue){setError(issue);return} if(step===3)void save();else change(steps[steps.indexOf(step)+1])}}/>
+        press={()=>{
+          if(issue){setError(issue);return}
+          if(step===5){
+            if(train)setSlots(suggestedWeek(goal));
+            if(diet)setPicks(suggestedIngredients(goal,count));
+            setPortions({});
+          }
+          if(step===3)void save();else change(steps[steps.indexOf(step)+1])}}/>
       {step>0&&!done&&<Button disabled={busy} label="Voltar e editar" press={()=>change(steps[steps.indexOf(step)-1])}/>}
     </>}
     </>}
@@ -216,6 +253,7 @@ const s=StyleSheet.create({
   group:{borderTopWidth:1,borderColor:colors.borderStrong,paddingTop:12,gap:8},
   field:{flexGrow:1,minWidth:120,gap:6},
   input:{paddingHorizontal:12,minHeight:48,borderWidth:1,borderColor:colors.borderStrong,borderRadius:14,fontSize:17,color:colors.onSurface,backgroundColor:colors.surface},
+  ingredient:{backgroundColor:colors.surfaceTertiary,color:colors.onSurfaceSecondary,borderRadius:16,paddingHorizontal:11,paddingVertical:6},
   label:{fontSize:15,fontWeight:"700",color:colors.onSurface},
   text:{fontSize:15,lineHeight:22,color:colors.onSurfaceSecondary},
   metric:{fontSize:18,fontWeight:"800",color:colors.brandPrimary},
