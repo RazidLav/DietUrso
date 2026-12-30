@@ -623,3 +623,10 @@ export async function importTrainingPeriod(file: File) {
     };
   });
 }
+
+export async function saveGeneratedWorkout(plan: TrainingPlan) {
+  return mutate((state, ownerId) => {
+    if (state.plans.some(p => p.id === plan.id)) return state;
+    return upsertTrainingPlanState(state, { ...plan, ownerId });
+  });
+}

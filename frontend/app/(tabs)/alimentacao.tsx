@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AreaDashboardHeader, DashboardTile } from "../../src/components/AreaDashboard";
 import { ContentContainer, ResponsiveGrid } from "../../src/components/DesignSystem";
@@ -57,6 +57,11 @@ export default function AlimentacaoScreen() {
           ]}
         />
 
+        <Pressable accessibilityRole="button" onPress={() => router.push("/rotina?mode=diet" as never)}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, minHeight: 60, padding: 16, backgroundColor: colors.surfaceSecondary }}>
+          <Text style={{ flex: 1, fontWeight: "700", fontSize: 16, color: colors.onSurface }}>Montar meu cardápio</Text>
+          <Text style={{color:colors.brandPrimary,fontSize:22}}>→</Text>
+        </Pressable>
         <ResponsiveGrid minItemWidth={145} maxColumns={4} gap={spacing.sm} singleColumnOnPhone={false}>
         <DashboardTile
           icon="calendar-check"

@@ -2,14 +2,14 @@ import MaterialDesignIcons from "@react-native-vector-icons/material-design-icon
 import { useRouter } from "expo-router";
 import { Image, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { completeOnboarding } from "../src/store/onboardingStore";
-import { themeKeys, themeNames, themePalettes, colors, flatColors, radius, spacing, withAlpha } from "../src/theme";
-import { useAppTheme } from "../src/components/ThemeProvider";
+import { colors, flatColors, radius, spacing, withAlpha } from "../src/theme";
+
 import { useResponsiveLayout } from "../src/responsive";
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const desktop = useResponsiveLayout().isDesktop;
-  const { preference, setPreference } = useAppTheme();
+
 
   const continueOffline = async () => {
     await completeOnboarding();
@@ -36,23 +36,6 @@ export default function WelcomeScreen() {
         </View>
 
         <View style={[styles.contentPanel, desktop && styles.contentPanelDesktop]}>
-          <View style={styles.themeToggle} accessibilityRole="radiogroup" accessibilityLabel="Tema visual">
-            {themeKeys.map((theme) => (
-              <Pressable
-                key={theme}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: preference === theme }}
-                accessibilityLabel={`Usar tema ${themeNames[theme]}`}
-                onPress={() => void setPreference(theme)}
-                style={[styles.themeOption, preference === theme && styles.themeOptionActive]}
-                testID={`welcome-theme-${theme}`}
-              >
-                <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 3, borderColor: themePalettes[theme].brandPrimary, backgroundColor: themePalettes[theme].surface }} />
-                <Text style={[styles.themeText, preference === theme && styles.themeTextActive]}>{themeNames[theme]}</Text>
-              </Pressable>
-            ))}
-          </View>
-
           <View style={styles.copy}>
             <Text style={styles.eyebrow}>SEU ESPAÇO DE CUIDADO</Text>
             <Text style={styles.title}>Seu treino, sua dieta e seu progresso em um só lugar.</Text>
@@ -92,7 +75,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   viewport: { flexGrow: 1, width: "100%", maxWidth: 1240, alignSelf: "center" },
   viewportDesktop: { minHeight: 720, flexDirection: "row", alignItems: "stretch", padding: spacing.xl, gap: spacing.xl },
-  visualPanel: { minHeight: 370, padding: spacing.xl, overflow: "hidden", backgroundColor: withAlpha(flatColors.lavender, 0.22), justifyContent: "center" },
+  visualPanel: { minHeight: 210, padding: spacing.xl, overflow: "hidden", backgroundColor: withAlpha(flatColors.lavender, 0.22), justifyContent: "center" },
   visualPanelDesktop: { flex: 1.08, borderRadius: 36, minHeight: 0 },
   brandRow: { position: "absolute", top: spacing.xl, left: spacing.xl, zIndex: 3, flexDirection: "row", alignItems: "center", gap: spacing.sm },
   brandMark: { width: 42, height: 42, borderRadius: radius.md, overflow: "hidden", backgroundColor: colors.brandPrimary },

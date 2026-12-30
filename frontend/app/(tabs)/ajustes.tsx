@@ -41,6 +41,7 @@ export default function AjustesScreen() {
         </View>
 
         <Text style={styles.section}>Minha rotina</Text>
+        <Setting icon="calendar-plus" title="Montar minha rotina" hint="Criar treino e cardápio com horários e estimativas" path="/rotina" />
         <Setting icon="silverware-fork-knife" title="Alimentação" hint="Escolher ou editar o plano alimentar" path="/planos-alimentares" />
         <Setting icon="cart-outline" title="Compras" hint="Período, quantidades e substituições" path="/compras" />
         <Setting icon="water-outline" title="Hidratação" hint="Meta, horários, fuso e lembretes" path="/hidratacao-config" />

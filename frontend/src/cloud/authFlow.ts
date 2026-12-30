@@ -12,6 +12,13 @@ export function authRedirectUrl(origin: string, recovery = false) {
 
 export function authErrorMessage(error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
+  const code = typeof error === "object" && error && "code" in error ? String(error.code) : "";
+  if (code === "email_address_not_authorized" || /email address not authorized/i.test(message))
+    return "O serviço de e-mail do UrsoFit não está liberado para este endereço. Avise o administrador.";
+  if (code === "over_email_send_rate_limit") return "O limite de e-mails foi atingido. Aguarde antes de pedir outro link.";
+  if (code === "signup_disabled") return "Novos cadastros estão temporariamente desativados.";
+  if (code === "email_address_invalid") return "Confira o endereço de e-mail informado.";
+  if (/sending confirmation email/i.test(message)) return "O serviço não conseguiu enviar a confirmação. Avise o administrador.";
   if (/email not confirmed/i.test(message)) return "Confirme seu e-mail antes de entrar. Você pode reenviar o link abaixo.";
   if (/invalid login credentials/i.test(message)) return "E-mail ou senha incorretos. Se esqueceu a senha, use a recuperação abaixo.";
   if (/password should be at least|weak password/i.test(message)) return "Use uma senha com pelo menos 6 caracteres.";

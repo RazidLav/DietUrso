@@ -104,6 +104,11 @@ export default function TreinosScreen() {
           ]}
         />
 
+        <Pressable accessibilityRole="button" onPress={() => router.push("/rotina?mode=training" as never)}
+          style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, minHeight: 60, padding: 16, backgroundColor: colors.surfaceSecondary }}>
+          <Text style={{ flex: 1, fontWeight: "700", fontSize: 16, color: colors.onSurface }}>Montar minha semana</Text>
+          <Text style={{color:colors.brandPrimary,fontSize:22}}>→</Text>
+        </Pressable>
         <ResponsiveGrid minItemWidth={145} maxColumns={4} gap={spacing.sm} singleColumnOnPhone={false}>
           <DashboardTile icon={nextEntry?.status === "in_progress" ? "play-circle-outline" : "calendar-clock"} label={nextEntry?.status === "in_progress" ? "Em andamento" : "Próxima sessão"} value={nextEntry?.planned.name ?? "Dia livre"} hint={nextEntry ? `${nextEntry.planned.scheduledTime ?? "Sem horário"} · ${ACTIVITY_LABELS[nextEntry.planned.activityType]}` : "Adicione quando quiser"} accent={areaColors.training} onPress={() => openEntry(nextEntry)} />
           <DashboardTile icon="check-circle-outline" label={selectedDate === localDate() ? "Concluídos hoje" : "Concluídos no dia"} value={`${completedOnSelectedDay}/${entries.length}`} hint="Sessões independentes" accent={colors.success} />
