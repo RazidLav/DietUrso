@@ -68,8 +68,12 @@ export default function FoodPlansScreen() {
             const picker = document.createElement("input");
             picker.type = "file";
             picker.accept = ".json";
+            picker.hidden = true;
+            document.body.appendChild(picker);
+            picker.addEventListener("cancel", () => picker.remove(), { once: true });
             picker.onchange = async () => {
               const file = picker.files?.[0];
+              picker.remove();
               if (!file) return;
               setSaving(true);
               try {
