@@ -39,7 +39,7 @@ export const NAVIGATION: NavigationSection[] = [
       "Dieta",
       "food-apple-outline",
       "/alimentacao",
-      ["/alimentacao", "/plano", "/planos-alimentares", "/historico-alimentar", "/alimentos", "/receitas", "/receita", "/compras", "/editor", "/meal", "/fora-do-plano"],
+      ["/alimentacao", "/plano", "/planos-alimentares", "/historico-alimentar", "/alimentos", "/receitas", "/receita", "/compras", "/plano-alimentar", "/editor", "/meal", "/fora-do-plano"],
     ),
     id: "food",
     order: 1,

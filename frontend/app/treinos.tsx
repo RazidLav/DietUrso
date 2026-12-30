@@ -1,3 +1,4 @@
+import { AreaFeature } from "../src/components/AreaFeature";
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
@@ -104,13 +105,16 @@ export default function TreinosScreen() {
           ]}
         />
 
+        <AreaFeature icon="dumbbell" label={nextEntry?.status === "in_progress" ? "Em andamento" : "Treino da agenda"}
+          title={nextEntry?.planned.name ?? "Dia livre"} accent={areaColors.training}
+          detail={nextEntry ? [nextEntry.planned.scheduledTime, ACTIVITY_LABELS[nextEntry.planned.activityType], nextEntry.planned.estimatedDurationMinutes && `${nextEntry.planned.estimatedDurationMinutes} min`].filter(Boolean).join(" · ") : "Organize suas atividades para este dia."}
+          action={nextEntry ? "Abrir sessão" : "Adicionar sessão"} onPress={() => openEntry(nextEntry)} />
         <Pressable accessibilityRole="button" onPress={() => router.push("/rotina?mode=training" as never)}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, minHeight: 60, padding: 16, backgroundColor: colors.surfaceSecondary }}>
           <Text style={{ flex: 1, fontWeight: "700", fontSize: 16, color: colors.onSurface }}>Montar minha semana</Text>
           <Text style={{color:colors.brandPrimary,fontSize:22}}>→</Text>
         </Pressable>
         <ResponsiveGrid minItemWidth={145} maxColumns={4} gap={spacing.sm} singleColumnOnPhone={false}>
-          <DashboardTile icon={nextEntry?.status === "in_progress" ? "play-circle-outline" : "calendar-clock"} label={nextEntry?.status === "in_progress" ? "Em andamento" : "Próxima sessão"} value={nextEntry?.planned.name ?? "Dia livre"} hint={nextEntry ? `${nextEntry.planned.scheduledTime ?? "Sem horário"} · ${ACTIVITY_LABELS[nextEntry.planned.activityType]}` : "Adicione quando quiser"} accent={areaColors.training} onPress={() => openEntry(nextEntry)} />
           <DashboardTile icon="check-circle-outline" label={selectedDate === localDate() ? "Concluídos hoje" : "Concluídos no dia"} value={`${completedOnSelectedDay}/${entries.length}`} hint="Sessões independentes" accent={colors.success} />
           <DashboardTile icon="calendar-edit" label="Meus planos" value="Sua semana" hint="Monte, edite e organize" accent={areaColors.training} onPress={() => router.push("/treinos-planos")} />
           <DashboardTile icon="dumbbell" label="Exercícios" value="Seu banco" hint="Pesquise, filtre e favorite" accent={areaColors.training} onPress={() => router.push("/treinos-exercicios")} />

@@ -1,3 +1,4 @@
+import { AreaFeature } from "../../src/components/AreaFeature";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, View, Text, Pressable } from "react-native";
@@ -11,7 +12,7 @@ import { areaColors, colors, spacing } from "../../src/theme";
 import { todayISO } from "../../src/utils/date";
 import { FLOATING_TAB_HEIGHT, FLOATING_TAB_MARGIN } from "./_layout";
 
-type Counts = { foods: number; recipes: number; today: number; offPlan: number; plans: number; activePlan: string };
+type Counts = { foods: number; recipes: number; today: number; offPlan: number; plans: number; activePlan: string; activeId?: string; activeMeals?: number };
 
 export default function AlimentacaoScreen() {
   const insets = useSafeAreaInsets();
@@ -26,13 +27,16 @@ export default function AlimentacaoScreen() {
       listPlans(),
       getActivePlanId(),
     ]);
+    const active = plans.find(plan => plan.id === activeId && !plan.archived) ?? plans.find(plan => !plan.archived);
     setCounts({
       foods: foods.length,
       recipes: recipes.length,
       today: entries.filter((entry) => entry.date === todayISO() && entry.status !== "skipped").length,
       offPlan: entries.filter((entry) => entry.status === "off_plan").length,
       plans: plans.filter((plan) => !plan.archived).length,
-      activePlan: plans.find((plan) => plan.id === activeId)?.name ?? plans.find((plan) => !plan.archived)?.name ?? "Nenhum ativo",
+      activePlan: active?.name ?? "Nenhum ativo",
+      activeId: active?.id,
+      activeMeals: active?.meals.filter(meal => !meal.archived).length,
     });
   }, []);
 
@@ -57,6 +61,10 @@ export default function AlimentacaoScreen() {
           ]}
         />
 
+        <AreaFeature icon="silverware-fork-knife" label="Plano ativo" title={counts.activeId ? counts.activePlan : "Escolha um plano alimentar"}
+          detail={counts.activeId ? `${counts.activeMeals} refeições · Consulte horários, opções e porções` : "Veja os planos salvos ou monte seu cardápio."}
+          action={counts.activeId ? "Ver plano ativo" : "Ver planos alimentares"} accent={areaColors.food}
+          onPress={() => router.push((counts.activeId ? `/plano-alimentar/${counts.activeId}` : "/planos-alimentares") as never)} />
         <Pressable accessibilityRole="button" onPress={() => router.push("/rotina?mode=diet" as never)}
           style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, minHeight: 60, padding: 16, backgroundColor: colors.surfaceSecondary }}>
           <Text style={{ flex: 1, fontWeight: "700", fontSize: 16, color: colors.onSurface }}>Montar meu cardápio</Text>
@@ -65,7 +73,7 @@ export default function AlimentacaoScreen() {
         <ResponsiveGrid minItemWidth={145} maxColumns={4} gap={spacing.sm} singleColumnOnPhone={false}>
         <DashboardTile
           icon="calendar-check"
-          label="Hoje e meu plano"
+          label="Registro de hoje"
           value={`${counts.today} registros`}
           hint="Refeições planejadas e consumo do dia"
           accent={areaColors.food}
