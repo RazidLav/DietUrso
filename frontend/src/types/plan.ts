@@ -111,6 +111,7 @@ export interface Meal {
   scheduleByWeekday?: Partial<Record<number, string>>;
   guidance?: string;
   daysOfWeek?: number[];
+  includedDates?: string[];
   order?: number;
 }
 

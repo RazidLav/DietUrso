@@ -17,7 +17,7 @@ import { dismissAchievement, evaluateGamification, getPendingAchievement } from 
 import type { AchievementDefinition, GamificationSummary } from "../../src/gamification/types";
 import type { HydrationSummary } from "../../src/hydration/types";
 import { createPlanConsumption, dayConsumedNutrients } from "../../src/nutrition/records";
-import { mealTimeForWeekday, resolveMealScheduleFocus, scheduledMealsForDate } from "../../src/nutrition/mealSchedule";
+import { mealAppliesOnDate, mealTimeForWeekday, resolveMealScheduleFocus, scheduledMealsForDate } from "../../src/nutrition/mealSchedule";
 import { visibleTimeline, inferredMealFocusTime, prioritizeCurrentTimelineItem, resolveCurrentTimelineId } from "../../src/home/timeline";
 import { addHydrationRecord, getHydrationSummary } from "../../src/store/hydrationStore";
 import { listFoodCatalog } from "../../src/store/nutritionStore";
@@ -208,7 +208,7 @@ export default function HomeScreen() {
 
   const selected = localDate(selectedDate);
   const today = selectedDate === todayISO();
-  const mealsForDay = (selected: Date) => plan?.meals.filter((meal) => !meal.archived && (!meal.daysOfWeek?.length || meal.daysOfWeek.includes(selected.getDay()))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) ?? [];
+  const mealsForDay = (selected: Date) => plan?.meals.filter((meal) => mealAppliesOnDate(meal, [selected.getFullYear(), String(selected.getMonth()+1).padStart(2,"0"), String(selected.getDate()).padStart(2,"0")].join("-"))).sort((a, b) => (a.order ?? 0) - (b.order ?? 0)) ?? [];
   const dayMeals = mealsForDay(selected);
   const totals = plan ? dayMacrosDefault({ ...plan, meals: dayMeals }) : null;
   const consumedTotals = dayConsumedNutrients(consumption, selectedDate);

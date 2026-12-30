@@ -1,3 +1,4 @@
+import { mealAppliesOnDate } from "../nutrition/mealSchedule";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { markLocalChange } from "../cloud/cloudSync";
 import {
@@ -117,7 +118,7 @@ function optionMacros(option: MealOption | null) {
 
 function planMealsForDate(plan: Plan | null, date: string) {
   const weekday = new Date(`${date}T12:00:00`).getDay();
-  return (plan?.meals ?? []).filter((meal) => !meal.archived && (!meal.daysOfWeek?.length || meal.daysOfWeek.includes(weekday)));
+  return (plan?.meals ?? []).filter((meal) => mealAppliesOnDate(meal, date));
 }
 
 function planTargets(plan: Plan | null, date: string) {

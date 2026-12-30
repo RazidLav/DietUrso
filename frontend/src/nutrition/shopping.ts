@@ -1,3 +1,4 @@
+import { mealAppliesOnDate } from "./mealSchedule";
 import type { Food, Plan, Recipe, Substitution, Unit } from "../types/plan";
 import { categorizeFood } from "../utils/categories";
 
@@ -40,13 +41,12 @@ export function generateShoppingList(
   const days = Array.from({ length: Math.floor(periodDays) }, (_, offset) => {
     const date = new Date(`${startDate}T12:00:00`);
     date.setDate(date.getDate() + offset);
-    return date.getDay();
+    return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
   });
 
-  days.forEach((weekday) => {
+  days.forEach((date) => {
     plan.meals
-      .filter((meal) => !meal.archived)
-      .filter((meal) => !meal.daysOfWeek?.length || meal.daysOfWeek.includes(weekday))
+      .filter(meal => mealAppliesOnDate(meal, date))
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
       .forEach((meal) => {
         const option = meal.options[0];

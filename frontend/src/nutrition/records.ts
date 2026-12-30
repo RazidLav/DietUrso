@@ -1,3 +1,4 @@
+import { mealAppliesOnDate } from "./mealSchedule";
 import type {
   ConsumedItemSnapshot,
   ConsumptionEntry,
@@ -135,7 +136,7 @@ export function createPlannedDaySnapshot(
   currentOption?: MealOption
 ) {
   const weekday = new Date(`${date}T12:00:00`).getDay();
-  const meals = plan.meals.filter((meal) => !meal.archived && (!meal.daysOfWeek?.length || meal.daysOfWeek.includes(weekday)));
+  const meals = plan.meals.filter((meal) => mealAppliesOnDate(meal, date));
   return {
     mealCount: meals.length,
     nutrients: addNutrients(...meals.map((meal) => {

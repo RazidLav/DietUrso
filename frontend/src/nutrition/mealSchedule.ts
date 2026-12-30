@@ -44,7 +44,7 @@ export function scheduledMealsForDate(
   const localDate = dateAtTime(date, "12:00");
   const weekday = localDate.getDay();
   return plan.meals
-    .filter((meal) => !meal.archived && (!meal.daysOfWeek?.length || meal.daysOfWeek.includes(weekday)))
+    .filter(meal => mealAppliesOnDate(meal, date))
     .map((meal) => {
       const plannedTime = mealTimeForWeekday(meal, weekday);
       const plannedAt = plannedTime ? dateAtTime(date, plannedTime) : undefined;
@@ -89,4 +89,10 @@ export function formatMealCountdown(item: ScheduledMealView) {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   return rest ? `Em ${hours}h ${rest}min` : `Em ${hours}h`;
+}
+
+export function mealAppliesOnDate(meal: { archived?: boolean; includedDates?: string[]; daysOfWeek?: number[] }, date: string) {
+  if (meal.archived) return false;
+  if (meal.includedDates) return meal.includedDates.includes(date);
+  return !meal.daysOfWeek?.length || meal.daysOfWeek.includes(new Date(date + "T12:00:00").getDay());
 }
