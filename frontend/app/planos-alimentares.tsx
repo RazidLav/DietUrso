@@ -63,7 +63,7 @@ export default function FoodPlansScreen() {
       <ContentContainer maxWidth={1080} style={styles.content}>
         <PageHeader eyebrow="DIETA" title="Planos alimentares" description="Crie sua rotina, monte cada refeição com alimentos e receitas e acompanhe os macros antes de ativar." onBack={() => router.back()} action={<PrimaryButton icon="plus" label="Criar plano" onPress={() => setCreateOpen(true)} />} accent={areaColors.food} />
         {Platform.OS === "web" && <>
-          <PrimaryButton icon="file-import" label="Importar Jan–Fev 2027 e lanches v3" onPress={() => {
+          <PrimaryButton icon="file-import" label="Importar Jan–Fev 2027, lanches e cuscuz" onPress={() => {
             if (saving) return;
             const picker = document.createElement("input");
             picker.type = "file";

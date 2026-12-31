@@ -12,6 +12,9 @@ export async function importBimester(file: File) {
   if (hash === "38437c30c9c3e5ab73be91db67b5d534e1ee29f374d991c11d29ce65f7c10ac7") {
     return mergeBimesterSnacks(JSON.parse(new TextDecoder().decode(bytes)));
   }
+  if (hash === "c285d4dd8fa455881e1050d5b6ea3b7dbac0ef2f2aedda6f0d643ce4ed8687f3") {
+    return addBimesterCuscuz(JSON.parse(new TextDecoder().decode(bytes)));
+  }
   const v3 = hash === "ba8c1d32def80a089366720e1a4d67b7870aa72392496a8d93825cec28d8a36c";
   if (!v3 && hash !== "3c50b0c8c233bf0cc19b096bef5217d792020356d50beac506fcbb5583a2fe86") {
     throw new Error("Selecione o arquivo convertido do UrsoFit sem alterações.");
@@ -96,4 +99,18 @@ async function mergeBimesterSnacks({ options, extras }: { options: MealOption[];
     return { ...meal, options: [...existing, ...options.filter(option => !existing.some(saved => saved.id === option.id))] };
   }) });
   return "Dois novos lanches e YoBem opcional atualizados no v3.";
+}
+
+async function addBimesterCuscuz(additions: { slot: string; option: MealOption }[]) {
+  const plan = (await listPlans()).find(item => item.id === v3Id);
+  if (!plan || !additions.every(({ slot }) => plan.meals.some(meal => meal.id === v3Id + "-" + slot))) {
+    throw Error("Refeições do plano v3 não encontradas.");
+  }
+  if (!window.confirm("Acrescentar as sete opções de cuscuz ao plano v3?")) return "";
+  await updatePlan({ ...plan, updatedAt: new Date().toISOString(), meals: plan.meals.map(meal => {
+    const missing = additions.filter(({ slot, option }) =>
+      meal.id === v3Id + "-" + slot && !meal.options.some(existing => existing.id === option.id));
+    return missing.length ? { ...meal, options: [...meal.options, ...missing.map(item => item.option)] } : meal;
+  }) });
+  return "Opções de cuscuz adicionadas ao v3.";
 }
