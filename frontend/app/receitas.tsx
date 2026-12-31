@@ -1,6 +1,6 @@
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCloudDataRefresh } from "../src/cloud/useCloudDataRefresh";
@@ -9,34 +9,70 @@ import { recipeNutrients } from "../src/nutrition/calculations";
 import { createRecipe, duplicateRecipe, listRecipes, setRecipeArchived } from "../src/store/nutritionStore";
 import { colors, withAlpha, radius, spacing } from "../src/theme";
 import type { Recipe } from "../src/types/plan";
+import { listPlans } from "../src/store/planStore";
 import { matchesSearch } from "../src/utils/search";
 
+const mealFilters = ["Todos", "Pré-treino", "Café da manhã", "Almoço", "Lanche", "Jantar", "Ceia", "Pós-treino", "Sem refeição"];
+const mealTypes: Record<string, string[]> = {
+  pre_treino: ["Pré-treino"], cafe: ["Café da manhã"], almoco: ["Almoço"], lanche: ["Lanche"],
+  jantar: ["Jantar"], ceia: ["Ceia"], pos_treino: ["Pós-treino"],
+};
+const browsing = { query: "", archived: false, meal: "Todos", offset: 0 };
 export default function ReceitasScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [recipes, setRecipes] = useState<Recipe[]>([]);
-  const [query, setQuery] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+  const [query, setQuery] = useState(browsing.query);
+  const [showArchived, setShowArchived] = useState(browsing.archived);
+  const [mealFilter, setMealFilter] = useState(browsing.meal);
+  const [mealLinks, setMealLinks] = useState<Map<string, Set<string>>>(new Map());
+  const list = useRef<ScrollView>(null);
+  const initialOffset = useRef(browsing.offset);
+  const restored = useRef(false);
+  const resetPosition = () => {
+    browsing.offset = 0;
+    initialOffset.current = 0;
+    list.current?.scrollTo({ y: 0, animated: false });
+  };
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    try { setRecipes(await listRecipes(true)); setError(null); }
+    try {
+      const [saved, plans] = await Promise.all([listRecipes(true), listPlans()]);
+      const links = new Map<string, Set<string>>();
+      for (const plan of plans) for (const meal of plan.meals) {
+        if (meal.archived) continue;
+        const types = mealTypes[meal.type] ?? mealFilters.slice(1,-1).filter(label => matchesSearch(label, meal.name));
+        for (const option of meal.options) for (const food of option.foods) {
+          if (!food.recipeId) continue;
+          const tags = links.get(food.recipeId) ?? new Set<string>();
+          types.forEach(label => tags.add(label));
+          links.set(food.recipeId, tags);
+        }
+      }
+      setMealLinks(links);
+      setRecipes(saved);
+      setError(null);
+    }
     catch { setError("Não foi possível carregar as receitas."); }
     finally { setLoading(false); }
   }, []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   useCloudDataRefresh(load);
 
-  const visible = useMemo(() => recipes.filter((recipe) =>
-    recipe.archived === showArchived && matchesSearch(query, recipe.name, recipe.category, recipe.description)
-  ), [recipes, query, showArchived]);
+  const visible = useMemo(() => recipes.filter(recipe => {
+    const tags = new Set(mealLinks.get(recipe.id));
+    mealFilters.slice(1,-1).filter(label => matchesSearch(label, recipe.category)).forEach(label => tags.add(label));
+    const matchesMeal = mealFilter === "Todos" || (mealFilter === "Sem refeição" ? !tags.size : tags.has(mealFilter));
+    return matchesMeal && recipe.archived === showArchived && matchesSearch(query, recipe.name, recipe.category, recipe.description);
+  }), [recipes, query, showArchived, mealFilter, mealLinks]);
 
   const add = async () => {
-    try { const recipe = await createRecipe("Nova receita", (await getSignedInUser())?.id); router.push(`/receita/${recipe.id}`); }
+    try { const recipe = await createRecipe("Nova receita", (await getSignedInUser())?.id); router.push(`/receita/${recipe.id}?edit=1` as never); }
     catch { setError("Não foi possível criar a receita."); }
   };
-  const duplicate = async (id: string) => { try { const recipe = await duplicateRecipe(id, (await getSignedInUser())?.id); await load(); router.push(`/receita/${recipe.id}`); } catch { setError("Não foi possível duplicar a receita."); } };
+  const duplicate = async (id: string) => { try { const recipe = await duplicateRecipe(id, (await getSignedInUser())?.id); await load(); router.push(`/receita/${recipe.id}?edit=1` as never); } catch { setError("Não foi possível duplicar a receita."); } };
   const archive = async (recipe: Recipe) => { try { await setRecipeArchived(recipe.id, !recipe.archived); await load(); } catch { setError("Não foi possível atualizar a receita."); } };
 
   return (
@@ -46,15 +82,30 @@ export default function ReceitasScreen() {
         <View style={{ flex: 1 }}><Text style={styles.eyebrow}>PREPARAÇÕES</Text><Text style={styles.title}>Receitas</Text></View>
         <Pressable style={styles.addBtn} onPress={() => void add()} testID="new-recipe-btn"><MaterialDesignIcons name="plus" size={23} color={colors.onBrandPrimary} /></Pressable>
       </View>
-      <View style={styles.searchWrap}><MaterialDesignIcons name="magnify" size={20} color={colors.onSurfaceTertiary} /><TextInput value={query} onChangeText={setQuery} placeholder="Pesquisar receita" placeholderTextColor={colors.onSurfaceTertiary} style={styles.search} /></View>
-      <View style={styles.filterRow}><Pressable onPress={() => setShowArchived(false)} style={[styles.chip, !showArchived && styles.chipOn]}><Text style={[styles.chipText, !showArchived && styles.chipTextOn]}>Ativas</Text></Pressable><Pressable onPress={() => setShowArchived(true)} style={[styles.chip, showArchived && styles.chipOn]}><Text style={[styles.chipText, showArchived && styles.chipTextOn]}>Arquivadas</Text></Pressable></View>
+      <View style={styles.searchWrap}><MaterialDesignIcons name="magnify" size={20} color={colors.onSurfaceTertiary} /><TextInput value={query} accessibilityLabel="Pesquisar receita" onChangeText={value => { browsing.query = value; setQuery(value); resetPosition(); }} placeholder="Pesquisar receita" placeholderTextColor={colors.onSurfaceTertiary} style={styles.search} /></View>
+      <View style={styles.filterRow}><Pressable onPress={() => { browsing.archived = false; setShowArchived(false); resetPosition(); }} style={[styles.chip, !showArchived && styles.chipOn]}><Text style={[styles.chipText, !showArchived && styles.chipTextOn]}>Ativas</Text></Pressable><Pressable onPress={() => { browsing.archived = true; setShowArchived(true); resetPosition(); }} style={[styles.chip, showArchived && styles.chipOn]}><Text style={[styles.chipText, showArchived && styles.chipTextOn]}>Arquivadas</Text></Pressable></View>
+      <View style={{ flexShrink: 0 }}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingHorizontal: spacing.lg, paddingVertical: 8 }}>
+          {mealFilters.map(label => <Pressable key={label} accessibilityRole="button" accessibilityState={{ selected: mealFilter === label }}
+            style={[styles.chip, mealFilter === label && styles.chipOn]} onPress={() => { browsing.meal = label; setMealFilter(label); resetPosition(); }}>
+            <Text style={[styles.chipText, mealFilter === label && styles.chipTextOn]}>{label}</Text>
+          </Pressable>)}
+        </ScrollView>
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : null}
       {loading ? <ActivityIndicator color={colors.brandPrimary} style={{ marginTop: spacing.xl }} /> : (
-        <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120, gap: spacing.md }}>
+        <ScrollView ref={list} scrollEventThrottle={16}
+          onScroll={event => { if (restored.current) browsing.offset = event.nativeEvent.contentOffset.y; }}
+          onContentSizeChange={() => {
+            if (restored.current) return;
+            restored.current = true;
+            if (initialOffset.current > 0) list.current?.scrollTo({ y: initialOffset.current, animated: false });
+          }}
+          contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120, gap: spacing.md }}>
           {visible.map((recipe) => {
             const nutrition = recipeNutrients(recipe);
             return <View key={recipe.id} style={styles.card} testID={`recipe-card-${recipe.id}`}>
-              <Pressable style={styles.cardMain} onPress={() => router.push(`/receita/${recipe.id}`)}>
+              <Pressable style={styles.cardMain} accessibilityRole="button" accessibilityLabel={"Visualizar " + recipe.name} onPress={() => router.push(`/receita/${recipe.id}`)}>
                 <View style={styles.chef}><MaterialDesignIcons name="chef-hat" size={23} color={colors.brandPrimary} /></View>
                 <View style={{ flex: 1 }}><Text style={styles.cardTitle}>{recipe.name}</Text><Text style={styles.meta}>{recipe.category} · {recipe.ingredients.length} ingredientes · {recipe.servings} {recipe.servings === 1 ? "porção" : "porções"}</Text><Text style={styles.macros}>{Math.round(nutrition.perServing.kcal)} kcal/porção · P {nutrition.perServing.protein.toFixed(1)} · C {nutrition.perServing.carbs.toFixed(1)} · G {nutrition.perServing.fats.toFixed(1)}</Text></View>
                 <MaterialDesignIcons name="chevron-right" size={22} color={colors.onSurfaceTertiary} />
@@ -66,7 +117,7 @@ export default function ReceitasScreen() {
               </View>
             </View>;
           })}
-          {!visible.length ? <View style={styles.empty}><MaterialDesignIcons name="chef-hat" size={40} color={colors.onSurfaceTertiary} /><Text style={styles.emptyTitle}>{showArchived ? "Nenhuma receita arquivada" : "Sua cozinha está pronta"}</Text><Text style={styles.emptyText}>Crie uma receita para calcular automaticamente os nutrientes por porção.</Text></View> : null}
+          {!visible.length ? <View style={styles.empty}><MaterialDesignIcons name="chef-hat" size={40} color={colors.onSurfaceTertiary} /><Text style={styles.emptyTitle}>{query || mealFilter !== "Todos" ? "Nenhuma receita com esses filtros" : showArchived ? "Nenhuma receita arquivada" : "Sua cozinha está pronta"}</Text><Text style={styles.emptyText}>{query || mealFilter !== "Todos" ? "Tente outra refeição ou ajuste a busca." : "Crie uma receita para calcular os nutrientes por porção."}</Text></View> : null}
         </ScrollView>
       )}
     </View>

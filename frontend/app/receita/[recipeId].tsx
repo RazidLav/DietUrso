@@ -13,7 +13,8 @@ import FoodCatalogPicker from "../../src/components/FoodCatalogPicker";
 const parse = (value: string) => Number(value.replace(",", "."));
 
 export default function RecipeEditorScreen() {
-  const { recipeId } = useLocalSearchParams<{ recipeId: string }>();
+  const { recipeId, edit } = useLocalSearchParams<{ recipeId: string; edit?: string }>();
+  const [editing, setEditing] = useState(edit === "1");
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -43,7 +44,7 @@ export default function RecipeEditorScreen() {
   const removeIngredient = (id: string) => patchRecipe({ ingredients: recipe.ingredients.filter((ingredient) => ingredient.id !== id) });
   const save = async () => {
     setSaving(true); setMessage(null);
-    try { await saveRecipe(recipe); setMessage("Receita salva."); }
+    try { await saveRecipe(recipe); setEditing(false); setMessage("Receita salva."); }
     catch (cause) { setMessage(cause instanceof Error ? cause.message : "Não foi possível salvar."); }
     finally { setSaving(false); }
   };
@@ -71,8 +72,23 @@ export default function RecipeEditorScreen() {
 
   return (
     <View style={styles.screen} testID="recipe-editor-screen">
-      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}><Pressable style={styles.iconBtn} onPress={() => router.back()}><MaterialDesignIcons name="chevron-left" size={26} color={colors.onSurface} /></Pressable><View style={{ flex: 1 }}><Text style={styles.eyebrow}>RECEITA</Text><Text style={styles.title} numberOfLines={1}>{recipe.name}</Text></View><Pressable style={styles.saveTop} onPress={() => void save()} disabled={saving} testID="save-recipe-btn"><Text style={styles.saveTopText}>{saving ? "..." : "Salvar"}</Text></Pressable></View>
+      <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}><Pressable style={styles.iconBtn} onPress={() => router.back()}><MaterialDesignIcons name="chevron-left" size={26} color={colors.onSurface} /></Pressable><View style={{ flex: 1 }}><Text style={styles.eyebrow}>RECEITA</Text><Text style={styles.title} numberOfLines={1}>{recipe.name}</Text></View><Pressable style={styles.saveTop} onPress={() => editing ? void save() : setEditing(true)} disabled={saving} testID="save-recipe-btn"><Text style={styles.saveTopText}>{saving ? "Salvando…" : editing ? "Salvar" : "Editar"}</Text></Pressable></View>
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 120, gap: spacing.md }}>
+        {!editing ? <>
+          <Text style={styles.sectionTitle}>{recipe.name}</Text>
+          <Text style={styles.muted}>{recipe.category} · {recipe.servings} {recipe.servings === 1 ? "porção" : "porções"}</Text>
+          {!!recipe.description && <Text style={styles.ingredientName}>{recipe.description}</Text>}
+          <View style={styles.nutritionCard}><NutritionRow label="Por porção" value={nutrition!.perServing} accent /></View>
+          <Text style={styles.sectionTitle}>Ingredientes</Text>
+          {recipe.ingredients.length ? recipe.ingredients.map(ingredient =>
+            <View key={ingredient.id} style={styles.ingredient}>
+              <Text style={[styles.ingredientName,{ flex: 1 }]}>{ingredient.foodSnapshot.name}</Text>
+              <Text style={styles.unit}>{ingredient.quantity} {ingredient.unit}</Text>
+            </View>) : <Text style={styles.muted}>Nenhum ingrediente cadastrado.</Text>}
+          <Text style={styles.sectionTitle}>Modo de preparo</Text>
+          <Text style={styles.ingredientName}>{recipe.instructions || "Nenhum preparo cadastrado."}</Text>
+          {!!recipe.notes && <><Text style={styles.sectionTitle}>Observações</Text><Text style={styles.ingredientName}>{recipe.notes}</Text></>}
+        </> : <>
         <Field label="Nome *" value={recipe.name} onChangeText={(name) => patchRecipe({ name })} />
         <Field label="Descrição" value={recipe.description ?? ""} onChangeText={(description) => patchRecipe({ description })} multiline />
         <View style={styles.row}><View style={{ flex: 1 }}><Field label="Categoria" value={recipe.category} onChangeText={(category) => patchRecipe({ category })} /></View><View style={{ flex: 1 }}><Field label="Número de porções *" value={String(recipe.servings)} onChangeText={(value) => patchRecipe({ servings: Math.max(0, parse(value) || 0) })} numeric /></View></View>
@@ -92,6 +108,7 @@ export default function RecipeEditorScreen() {
         {!recipe.ingredients.length ? <View style={styles.empty}><Text style={styles.emptyTitle}>Adicione os ingredientes</Text><Text style={styles.muted}>A receita será calculada automaticamente conforme as quantidades.</Text></View> : null}
         <Field label="Modo de preparo" value={recipe.instructions ?? ""} onChangeText={(instructions) => patchRecipe({ instructions })} multiline />
         <Field label="Observações" value={recipe.notes ?? ""} onChangeText={(notes) => patchRecipe({ notes })} multiline />
+        </>}
         {message ? <Text style={[styles.message, message.includes("salva") || message.includes("adicionada") ? styles.success : styles.error]}>{message}</Text> : null}
         <View style={styles.bottomActions}><Pressable style={styles.secondaryBtn} onPress={() => setPicker("plan")} disabled={!plan || !recipe.ingredients.length}><MaterialDesignIcons name="calendar-plus" size={18} color={colors.onSurface} /><Text style={styles.secondaryText}>Adicionar ao plano</Text></Pressable><Pressable style={styles.primaryBtn} onPress={() => router.push(`/fora-do-plano?recipeId=${recipe.id}`)} disabled={!recipe.ingredients.length}><MaterialDesignIcons name="silverware" size={18} color={colors.onBrandPrimary} /><Text style={styles.primaryText}>Registrar consumo</Text></Pressable></View>
       </ScrollView>
