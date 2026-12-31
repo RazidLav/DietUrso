@@ -42,6 +42,7 @@ export default function MealDetailScreen() {
   const [plan, setPlan] = useState<Plan | null>(null);
   const [proteinOpen, setProteinOpen] = useState(false);
   const [includedExtras, setIncludedExtras] = useState<string[]>([]);
+  const [optionsOpen, setOptionsOpen] = useState(false);
   const [optionId, setOptionId] = useState<string | null>(null);
   // per-food substitution overrides (foodId -> subId or "original")
   const [subs, setSubs] = useState<Record<string, string>>({});
@@ -190,31 +191,17 @@ export default function MealDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 200, gap: spacing.lg }}>
-        {!hasProteinChoices && meal.options.length > 1 ? (
-          <View style={{ gap: spacing.sm }}>
-            <Text style={styles.sectionTitle}>Opções completas da refeição</Text>
-            <Text style={styles.optNotes}>
-              Escolha uma opção para ver os ingredientes e as porções correspondentes.
-            </Text>
-            {meal.options.map((option, index) => {
-              const selected = option.id === optionId;
-              return (
-                <Pressable
-                  key={option.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  style={[styles.optChip, { minHeight: 48, justifyContent: "center" }, selected && styles.optChipSelected]}
-                  onPress={() => handleChooseOption(option.id)}
-                  testID={`option-chip-${index}`}
-                >
-                  <Text style={[styles.optChipText, selected && styles.optChipTextSelected]}>
-                    {selected ? "✓ " : ""}{option.name || "Opção " + (index + 1)}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        ) : null}
+        {!hasProteinChoices && meal.options.length > 1 && (
+          <Pressable accessibilityRole="button" accessibilityState={{ expanded: optionsOpen }}
+            onPress={() => setOptionsOpen(true)}
+            style={[styles.optChip, { minHeight: 52, flexDirection: "row", alignItems: "center", gap: spacing.sm }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.optNotes}>Trocar opção · {meal.options.length} disponíveis</Text>
+              <Text style={styles.optChipText}>{currentOption?.name ?? "Escolher refeição"}</Text>
+            </View>
+            <MaterialDesignIcons name="chevron-down" size={24} color={colors.onSurface} />
+          </Pressable>
+        )}
 
         {currentOption ? (
           <>
@@ -334,6 +321,44 @@ export default function MealDetailScreen() {
       ) : null}
 
       {/* Modify modal */}
+      <Modal visible={optionsOpen} transparent animationType="fade" onRequestClose={() => setOptionsOpen(false)}>
+        <View style={{ flex: 1, padding: spacing.lg, justifyContent: "center", backgroundColor: colors.overlay }}>
+          <View style={{ maxHeight: "85%", width: "100%", maxWidth: 560, alignSelf: "center", padding: spacing.lg, borderRadius: 20, backgroundColor: colors.surface }}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Fechar opções" onPress={() => setOptionsOpen(false)}
+              style={{ alignSelf: "flex-end", minHeight: 44, paddingHorizontal: spacing.md, justifyContent: "center" }}>
+              <MaterialDesignIcons name="close" size={24} color={colors.onSurface} />
+            </Pressable>
+            <ScrollView keyboardShouldPersistTaps="handled">
+        {!hasProteinChoices && meal.options.length > 1 ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text style={styles.sectionTitle}>Opções completas da refeição</Text>
+            <Text style={styles.optNotes}>
+              Escolha uma opção para ver os ingredientes e as porções correspondentes.
+            </Text>
+            {meal.options.map((option, index) => {
+              const selected = option.id === optionId;
+              return (
+                <Pressable
+                  key={option.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.optChip, { minHeight: 48, justifyContent: "center" }, selected && styles.optChipSelected]}
+                  onPress={() => { void handleChooseOption(option.id); setOptionsOpen(false); }}
+                  testID={`option-chip-${index}`}
+                >
+                  <Text style={[styles.optChipText, selected && styles.optChipTextSelected]}>
+                    {selected ? "✓ " : ""}{option.name || "Opção " + (index + 1)}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ) : null}
+
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
       <Modal visible={showModify} transparent animationType="fade" onRequestClose={() => setShowModify(false)}>
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : "height"}
