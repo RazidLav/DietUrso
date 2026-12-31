@@ -1,3 +1,4 @@
+import { useCloudDataRefresh } from "../../../src/cloud/useCloudDataRefresh";
 import React, { useMemo, useCallback, useState } from "react";
 import {
   ScrollView,
@@ -17,7 +18,7 @@ import { colors, withAlpha, radius, spacing } from "../../../src/theme";
 import MacroSummary from "../../../src/components/MacroSummary";
 import {
   addConsumption,
-  getActivePlan,
+  listPlans,
   getChosenOption,
   listConsumption,
   optionMacros,
@@ -32,7 +33,7 @@ import { listFoodCatalog } from "../../../src/store/nutritionStore";
 export default function MealDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { mealId, date: dateParam } = useLocalSearchParams<{
+  const { planId, mealId, date: dateParam } = useLocalSearchParams<{
     planId: string;
     mealId: string;
     date?: string;
@@ -57,24 +58,31 @@ export default function MealDetailScreen() {
   const [actualTime, setActualTime] = useState("");
 
   const load = useCallback(async () => {
-    const [p, foodCatalog] = await Promise.all([getActivePlan(), listFoodCatalog()]);
+    const [plans, foodCatalog] = await Promise.all([listPlans(), listFoodCatalog()]);
+    const p = plans.find(item => item.id === planId) ?? null;
     setPlan(p);
     setCatalog(foodCatalog);
     if (!p) return;
     const meal = p.meals.find((m) => m.id === mealId);
     if (!meal) return;
     const chosen = await getChosenOption(date, mealId as string);
-    setOptionId(chosen ?? meal.options[0]?.id ?? null);
+    setOptionId(meal.options.some(option => option.id === chosen) ? chosen : meal.options[0]?.id ?? null);
     const all = await listConsumption();
     setEntry(all.find((e) => e.date === date && e.mealId === mealId) ?? null);
     setSubs({});
-  }, [mealId, date]);
+  }, [planId, mealId, date]);
 
   useFocusEffect(
     useCallback(() => {
       load();
     }, [load])
   );
+
+  const refreshPlan = useCallback(async () => {
+    const plans = await listPlans();
+    setPlan(plans.find(item => item.id === planId) ?? null);
+  }, [planId]);
+  useCloudDataRefresh(refreshPlan);
 
   const meal: Meal | undefined = plan?.meals.find((m) => m.id === mealId);
   const baseOption = meal?.options.find(o => o.id === optionId);
@@ -323,19 +331,23 @@ export default function MealDetailScreen() {
       {/* Modify modal */}
       <Modal visible={optionsOpen} transparent animationType="fade" onRequestClose={() => setOptionsOpen(false)}>
         <View style={{ flex: 1, padding: spacing.lg, justifyContent: "center", backgroundColor: colors.overlay }}>
-          <View style={{ maxHeight: "85%", width: "100%", maxWidth: 560, alignSelf: "center", padding: spacing.lg, borderRadius: 20, backgroundColor: colors.surface }}>
+          <View style={{ height: "82%", width: "100%", maxWidth: 560, alignSelf: "center", padding: spacing.lg, borderRadius: 20, backgroundColor: colors.surface }}>
             <Pressable accessibilityRole="button" accessibilityLabel="Fechar opções" onPress={() => setOptionsOpen(false)}
               style={{ alignSelf: "flex-end", minHeight: 44, paddingHorizontal: spacing.md, justifyContent: "center" }}>
               <MaterialDesignIcons name="close" size={24} color={colors.onSurface} />
             </Pressable>
-            <ScrollView keyboardShouldPersistTaps="handled">
+            <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={{ paddingBottom: spacing.md }} keyboardShouldPersistTaps="handled">
         {!hasProteinChoices && meal.options.length > 1 ? (
           <View style={{ gap: spacing.sm }}>
             <Text style={styles.sectionTitle}>Opções completas da refeição</Text>
             <Text style={styles.optNotes}>
               Escolha uma opção para ver os ingredientes e as porções correspondentes.
             </Text>
-            {meal.options.map((option, index) => {
+            {[...meal.options].sort((a, b) => {
+              if (meal.type !== "lanche" || !plan.id.endsWith("_proteinas_v3")) return 0;
+              const priority = (id: string) => id.endsWith("-L3") ? 0 : id.endsWith("-L4") ? 1 : 2;
+              return priority(a.id) - priority(b.id);
+            }).map((option, index) => {
               const selected = option.id === optionId;
               return (
                 <Pressable
