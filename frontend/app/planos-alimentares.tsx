@@ -1,4 +1,4 @@
-import { importBimester } from "../src/store/importBimester";
+import { adjustBimesterEggUnits, importBimester } from "../src/store/importBimester";
 import MaterialDesignIcons from "@react-native-vector-icons/material-design-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
@@ -85,6 +85,17 @@ export default function FoodPlansScreen() {
             };
             picker.click();
           }} />
+          {plans.some(plan => plan.id === "junior_jan_fev_2027_revisado_proteinas_v3") && (
+            <PrimaryButton icon="egg-outline" label="Ajustar ovos para unidades" onPress={() => {
+              if (saving) return;
+              setSaving(true);
+              void adjustBimesterEggUnits().then(async message => {
+                setImportMessage(message);
+                await load();
+              }).catch(error => setImportMessage(error instanceof Error ? error.message : "Falha ao ajustar ovos."))
+                .finally(() => setSaving(false));
+            }} />
+          )}
           {!!importMessage && <Text style={styles.label}>{importMessage}</Text>}
         </>}
         <Text style={styles.sectionTitle}>Planos ativos</Text>
