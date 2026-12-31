@@ -1,4 +1,4 @@
-import type { FoodCatalogItem, Recipe, Plan } from "../types/plan";
+import type { FoodCatalogItem, Recipe, Plan, MealOption, Food } from "../types/plan";
 import { listFoodCatalog, listRecipes, saveFoodCatalog } from "./nutritionStore";
 import { listPlans, setActivePlanId, updatePlan } from "./planStore";
 import { RECIPES_KEY } from "./storageKeys";
@@ -9,6 +9,9 @@ export async function importBimester(file: File) {
   const bytes = await file.arrayBuffer();
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  if (hash === "38437c30c9c3e5ab73be91db67b5d534e1ee29f374d991c11d29ce65f7c10ac7") {
+    return mergeBimesterSnacks(JSON.parse(new TextDecoder().decode(bytes)));
+  }
   const v3 = hash === "ba8c1d32def80a089366720e1a4d67b7870aa72392496a8d93825cec28d8a36c";
   if (!v3 && hash !== "3c50b0c8c233bf0cc19b096bef5217d792020356d50beac506fcbb5583a2fe86") {
     throw new Error("Selecione o arquivo convertido do UrsoFit sem alterações.");
@@ -74,4 +77,23 @@ export async function adjustBimesterEggUnits() {
     }),
   })) });
   return "Ovos e gemas atualizados para unidades no plano v3.";
+}
+
+async function mergeBimesterSnacks({ options, extras }: { options: MealOption[]; extras: { id: string; foods: Food[] }[] }) {
+  const plan = (await listPlans()).find(item => item.id === v3Id);
+  if (!plan) throw Error("Plano v3 não encontrado.");
+  const snackId = v3Id + "-afternoon_snack";
+  if (!plan.meals.some(meal => meal.id === snackId)) throw Error("Lanche da tarde do v3 não encontrado.");
+  if (!window.confirm("Acrescentar os dois lanches e o YoBem opcional ao plano v3?")) return "";
+  await updatePlan({ ...plan, updatedAt: new Date().toISOString(), meals: plan.meals.map(meal => {
+    if (meal.id !== snackId) return meal;
+    const existing = meal.options.map(option => {
+      const extra = extras.find(item => item.id === option.id);
+      if (!extra) return option;
+      const optionalFoods = option.optionalFoods ?? [];
+      return { ...option, optionalFoods: [...optionalFoods, ...extra.foods.filter(food => !optionalFoods.some(saved => saved.id === food.id))] };
+    });
+    return { ...meal, options: [...existing, ...options.filter(option => !existing.some(saved => saved.id === option.id))] };
+  }) });
+  return "Dois novos lanches e YoBem opcional atualizados no v3.";
 }

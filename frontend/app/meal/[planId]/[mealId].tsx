@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from "react";
+import React, { useMemo, useCallback, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -40,6 +40,8 @@ export default function MealDetailScreen() {
   const date = dateParam ?? todayISO();
 
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [proteinOpen, setProteinOpen] = useState(false);
+  const [includedExtras, setIncludedExtras] = useState<string[]>([]);
   const [optionId, setOptionId] = useState<string | null>(null);
   // per-food substitution overrides (foodId -> subId or "original")
   const [subs, setSubs] = useState<Record<string, string>>({});
@@ -74,7 +76,13 @@ export default function MealDetailScreen() {
   );
 
   const meal: Meal | undefined = plan?.meals.find((m) => m.id === mealId);
-  const currentOption: MealOption | undefined = meal?.options.find((o) => o.id === optionId);
+  const baseOption = meal?.options.find(o => o.id === optionId);
+  const optionalFoods = baseOption?.optionalFoods ?? [];
+  const currentOption: MealOption | undefined = useMemo(() => {
+    if (!baseOption) return undefined;
+    const extras = baseOption.optionalFoods?.filter(food => includedExtras.includes(food.id)) ?? [];
+    return extras.length ? { ...baseOption, foods: [...baseOption.foods, ...extras] } : baseOption;
+  }, [baseOption, includedExtras]);
 
   const effectiveFoods = currentOption?.foods.map((f) => {
         return resolvePlanFood(f, subs[f.id], catalog);
@@ -88,6 +96,7 @@ export default function MealDetailScreen() {
 
   const handleChooseOption = async (oid: string) => {
     setOptionId(oid);
+    setIncludedExtras([]);
     setSubs({});
     await setChosenOption(date, mealId as string, oid);
   };
@@ -158,6 +167,13 @@ export default function MealDetailScreen() {
     );
   }
 
+  const hasProteinChoices = plan.id === "junior_jan_fev_2027_revisado_proteinas_v3" && meal.type === "almoco";
+  const isProtein = (food: Food) =>
+    /-(chicken|beef|fish|pork_raw|egg)$/.test(food.foodId ?? "") || /-(R03|R13)$/.test(food.recipeId ?? "");
+  const renderIngredient = (food: Food) => <FoodRow key={food.id} food={food}
+    currentSub={subs[food.id]} catalog={catalog}
+    onChangeSub={value => setSubs(previous => ({ ...previous, [food.id]: value }))} />;
+
   return (
     <View style={{ flex: 1, backgroundColor: colors.surface }} testID="meal-detail-screen">
       {/* Sticky header */}
@@ -174,27 +190,29 @@ export default function MealDetailScreen() {
       </View>
 
       <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 200, gap: spacing.lg }}>
-        {/* Options selector */}
-        {meal.options.length > 1 ? (
-          <View>
-            <Text style={styles.sectionTitle}>Opções</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ height: 56 }} contentContainerStyle={{ gap: spacing.sm, alignItems: "center" }}>
-              {meal.options.map((o, i) => {
-                const sel = o.id === optionId;
-                return (
-                  <Pressable
-                    key={o.id}
-                    style={[styles.optChip, sel && styles.optChipSelected]}
-                    onPress={() => handleChooseOption(o.id)}
-                    testID={`option-chip-${i}`}
-                  >
-                    <Text style={[styles.optChipText, sel && styles.optChipTextSelected]}>
-                      Opção {i + 1}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+        {!hasProteinChoices && meal.options.length > 1 ? (
+          <View style={{ gap: spacing.sm }}>
+            <Text style={styles.sectionTitle}>Opções completas da refeição</Text>
+            <Text style={styles.optNotes}>
+              Escolha uma opção para ver os ingredientes e as porções correspondentes.
+            </Text>
+            {meal.options.map((option, index) => {
+              const selected = option.id === optionId;
+              return (
+                <Pressable
+                  key={option.id}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.optChip, { minHeight: 48, justifyContent: "center" }, selected && styles.optChipSelected]}
+                  onPress={() => handleChooseOption(option.id)}
+                  testID={`option-chip-${index}`}
+                >
+                  <Text style={[styles.optChipText, selected && styles.optChipTextSelected]}>
+                    {selected ? "✓ " : ""}{option.name || "Opção " + (index + 1)}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
         ) : null}
 
@@ -213,17 +231,50 @@ export default function MealDetailScreen() {
               fiber={macros.fiber}
             />
 
+            {!!optionalFoods.length && <View style={{ gap: spacing.sm }}>
+              <Text style={styles.sectionTitle}>Complementos opcionais</Text>
+              {optionalFoods.map(food => {
+                const selected = includedExtras.includes(food.id);
+                return <Pressable key={food.id} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}
+                  style={[styles.optChip, { minHeight: 48, justifyContent: "center" }, selected && styles.optChipSelected]}
+                  onPress={() => setIncludedExtras(current => selected ? current.filter(id => id !== food.id) : [...current, food.id])}>
+                  <Text style={[styles.optChipText, selected && styles.optChipTextSelected]}>{selected ? "✓ " : "+ "}{food.name} · {food.quantity} {food.unit}</Text>
+                  <Text style={styles.optNotes}>+{food.kcal?.toLocaleString("pt-BR")} kcal ao selecionar</Text>
+                </Pressable>;
+              })}
+            </View>}
             <Text style={styles.sectionTitle}>Ingredientes</Text>
             <View style={{ gap: spacing.sm }}>
-              {currentOption.foods.map((food) => (
-                <FoodRow
-                  key={food.id}
-                  food={food}
-                  currentSub={subs[food.id]}
-                  catalog={catalog}
-                  onChangeSub={(v) => setSubs((prev) => ({ ...prev, [food.id]: v }))}
-                />
-              ))}
+              {hasProteinChoices && <>
+                <Text style={styles.sectionTitle}>Proteína</Text>
+                {currentOption.foods.filter(isProtein).map(renderIngredient)}
+                <Pressable accessibilityRole="button" accessibilityState={{ expanded: proteinOpen }}
+                  style={[styles.optChip, { minHeight: 48, justifyContent: "center" }]}
+                  onPress={() => setProteinOpen(value => !value)}>
+                  <Text style={styles.optChipText}>{proteinOpen ? "Ocultar alternativas" : "Ver alternativas de proteína"}</Text>
+                </Pressable>
+                {proteinOpen && <>
+                  <Text style={styles.optNotes}>A escolha também aplica as porções de acompanhamento do plano.</Text>
+                  {meal.options.filter(option => !option.id.endsWith("-A4")).map(option => {
+                    const selected = option.id === optionId;
+                    const proteins = option.foods.filter(isProtein).map(food => food.name).join(" + ");
+                    return <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected }}
+                      style={[styles.optChip, { minHeight: 48, justifyContent: "center" }, selected && styles.optChipSelected]}
+                      onPress={() => { void handleChooseOption(option.id); setProteinOpen(false); }}>
+                      <Text style={[styles.optChipText, selected && styles.optChipTextSelected]}>{selected ? "✓ " : ""}{proteins || option.name}</Text>
+                      {!!proteins && <Text style={styles.optNotes}>{option.name}</Text>}
+                    </Pressable>;
+                  })}
+                </>}
+                <Text style={styles.sectionTitle}>Acompanhamentos</Text>
+                {meal.options.filter(option => option.id.endsWith("-A4")).map(option =>
+                  <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected: option.id === optionId }}
+                    style={[styles.optChip, { minHeight: 48, justifyContent: "center" }]}
+                    onPress={() => void handleChooseOption(option.id)}>
+                    <Text style={styles.optChipText}>{option.id === optionId ? "✓ " : ""}{option.name}</Text>
+                  </Pressable>)}
+              </>}
+              {currentOption.foods.filter(food => !hasProteinChoices || !isProtein(food)).map(renderIngredient)}
             </View>
 
             {entry ? (

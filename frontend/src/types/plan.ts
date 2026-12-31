@@ -93,6 +93,7 @@ export interface Food {
 }
 
 export interface MealOption {
+  optionalFoods?: Food[];
   id: string;
   name: string;
   approxKcal?: number;
