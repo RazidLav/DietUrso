@@ -1,3 +1,4 @@
+import { useWindowDimensions } from "react-native";
 import { useCloudDataRefresh } from "../../../src/cloud/useCloudDataRefresh";
 import React, { useMemo, useCallback, useState } from "react";
 import {
@@ -33,6 +34,10 @@ import { listFoodCatalog } from "../../../src/store/nutritionStore";
 export default function MealDetailScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const wide = width >= 1100;
+  const compact = width < 420;
+  const gutter = width >= 768 ? spacing.xl : spacing.lg;
   const { planId, mealId, date: dateParam } = useLocalSearchParams<{
     planId: string;
     mealId: string;
@@ -187,7 +192,7 @@ export default function MealDetailScreen() {
     <View style={{ flex: 1, backgroundColor: colors.surface }} testID="meal-detail-screen">
       {/* Sticky header */}
       <View style={[styles.header, { paddingTop: insets.top + spacing.md }]}>
-        <View style={styles.headerRow}>
+        <View style={[styles.headerRow, styles.frame, { paddingHorizontal: gutter }]}>
           <Pressable onPress={() => router.back()} style={styles.backBtn} testID="back-btn">
             <MaterialDesignIcons name="chevron-left" size={26} color={colors.onSurface} />
           </Pressable>
@@ -198,7 +203,7 @@ export default function MealDetailScreen() {
         </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: spacing.lg, paddingBottom: 200, gap: spacing.lg }}>
+      <ScrollView style={{ flex: 1, minHeight: 0 }} contentContainerStyle={[styles.frame, { paddingHorizontal: gutter, paddingTop: spacing.lg, paddingBottom: spacing.xl, gap: spacing.lg }]}>
         {!hasProteinChoices && meal.options.length > 1 && (
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: optionsOpen }}
             onPress={() => setOptionsOpen(true)}
@@ -213,18 +218,20 @@ export default function MealDetailScreen() {
 
         {currentOption ? (
           <>
-            <View style={styles.optHeader}>
+            <View style={[styles.overview, wide && styles.overviewWide]}>
+            <View style={[styles.optHeader, wide && styles.overviewCopy]}>
               <Text style={styles.optName}>{currentOption.name}</Text>
               {currentOption.notes ? <Text style={styles.optNotes}>{currentOption.notes}</Text> : null}
             </View>
 
-            <MacroSummary
+            <View style={wide && styles.overviewNutrition}><MacroSummary compact={wide}
               kcal={macros.kcal}
               protein={macros.protein}
               carbs={macros.carbs}
               fats={macros.fats}
               fiber={macros.fiber}
-            />
+            /></View>
+            </View>
 
             {!!optionalFoods.length && <View style={{ gap: spacing.sm }}>
               <Text style={styles.sectionTitle}>Complementos opcionais</Text>
@@ -314,17 +321,19 @@ export default function MealDetailScreen() {
             { paddingBottom: Math.max(insets.bottom, spacing.md) + spacing.sm },
           ]}
         >
-          <Pressable style={styles.ctaSecondary} onPress={openModify} testID="cta-modify-btn">
+          <View style={[styles.frame, styles.actionLayout, { paddingHorizontal: gutter }, !compact && styles.actionLayoutWide]}>
+          <Pressable style={[styles.ctaSecondary, compact && styles.ctaStacked]} onPress={openModify} testID="cta-modify-btn">
             <MaterialDesignIcons name="pencil" size={18} color={colors.onSurface} />
             <Text style={styles.ctaSecondaryText}>Registrar alteração</Text>
           </Pressable>
-          <Pressable style={styles.ctaPrimary} onPress={handleAsPlanned} testID="cta-as-planned-btn">
+          <Pressable style={[styles.ctaPrimary, compact && styles.ctaStacked]} onPress={handleAsPlanned} testID="cta-as-planned-btn">
             <MaterialDesignIcons name="check" size={18} color={colors.onBrandPrimary} />
             <Text style={styles.ctaPrimaryText}>Comi conforme o plano</Text>
           </Pressable>
           <Pressable style={styles.skipButton} onPress={handleSkipped} testID="cta-skipped-btn">
             <Text style={styles.skipButtonText}>Não realizei esta refeição</Text>
           </Pressable>
+          </View>
         </View>
       ) : null}
 
@@ -542,6 +551,11 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.md,
     paddingHorizontal: spacing.lg,
   },
+  frame: { width: "100%", maxWidth: 1040, alignSelf: "center" },
+  overview: { gap: spacing.md },
+  overviewWide: { flexDirection: "row", alignItems: "flex-start", gap: spacing.xl },
+  overviewCopy: { flex: 1, minWidth: 0 },
+  overviewNutrition: { width: 340 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
   backBtn: {
     width: 40,
@@ -634,20 +648,14 @@ const styles = StyleSheet.create({
   statusTitle: { color: colors.onSurface, fontWeight: "700" },
   statusNote: { color: colors.onSurfaceTertiary, fontSize: 12, marginTop: 2 },
   bottomBar: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    padding: spacing.md,
-    backgroundColor: colors.surfaceSecondary,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
+    flexShrink: 0, paddingTop: spacing.sm, backgroundColor: colors.surfaceSecondary,
+    borderTopWidth: 1, borderTopColor: colors.border,
   },
+  actionLayout: { flexDirection: "column", gap: spacing.sm },
+  actionLayoutWide: { flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end" },
+  ctaStacked: { width: "100%" },
   ctaSecondary: {
-    flex: 1,
+    minHeight: 44, paddingHorizontal: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -658,7 +666,7 @@ const styles = StyleSheet.create({
   },
   ctaSecondaryText: { color: colors.onSurface, fontWeight: "700", fontSize: 13 },
   ctaPrimary: {
-    flex: 1.2,
+    minHeight: 44, paddingHorizontal: spacing.md,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -668,7 +676,7 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
   },
   ctaPrimaryText: { color: colors.onBrandPrimary, fontWeight: "800", fontSize: 13 },
-  skipButton: { flexBasis: "100%", alignItems: "center", paddingVertical: spacing.xs },
+  skipButton: { alignItems: "center", justifyContent: "center", minHeight: 44, paddingHorizontal: spacing.md },
   skipButtonText: { color: colors.onSurfaceTertiary, fontSize: 11, fontWeight: "600" },
   emptyText: { color: colors.onSurfaceTertiary, textAlign: "center", marginTop: spacing.xl },
   modalWrap: {
