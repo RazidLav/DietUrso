@@ -3,7 +3,7 @@ import { listFoodCatalog, listRecipes, saveFoodCatalog } from "./nutritionStore"
 import { listPlans, setActivePlanId, updatePlan } from "./planStore";
 import { RECIPES_KEY } from "./storageKeys";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { markLocalChange } from "../cloud/cloudSync";
+import { getCloudStatus, markLocalChange, syncCloudNow } from "../cloud/cloudSync";
 
 export async function importBimester(file: File) {
   const bytes = await file.arrayBuffer();
@@ -14,6 +14,9 @@ export async function importBimester(file: File) {
   }
   if (hash === "c285d4dd8fa455881e1050d5b6ea3b7dbac0ef2f2aedda6f0d643ce4ed8687f3") {
     return addBimesterCuscuz(JSON.parse(new TextDecoder().decode(bytes)));
+  }
+  if (hash === "0f132f93018caef60d42d293c7da23e3192e70c0386fb257b27d9e1ef4bbeaa0") {
+    return importBimesterDinners(JSON.parse(new TextDecoder().decode(bytes)));
   }
   const v3 = hash === "ba8c1d32def80a089366720e1a4d67b7870aa72392496a8d93825cec28d8a36c";
   if (!v3 && hash !== "3c50b0c8c233bf0cc19b096bef5217d792020356d50beac506fcbb5583a2fe86") {
@@ -113,4 +116,33 @@ async function addBimesterCuscuz(additions: { slot: string; option: MealOption }
     return missing.length ? { ...meal, options: [...meal.options, ...missing.map(item => item.option)] } : meal;
   }) });
   return "Opções de cuscuz adicionadas ao v3.";
+}
+
+async function importBimesterDinners({ additions, recipe, catalog }: {
+  additions: { slot: string; option: MealOption }[]; recipe: Recipe; catalog: FoodCatalogItem[];
+}) {
+  const plan = (await listPlans()).find(item => item.id === v3Id);
+  if (!plan || !additions.every(({ slot }) => plan.meals.some(meal => meal.id === v3Id + "-" + slot))) {
+    throw Error("Refeições do plano v3 não encontradas.");
+  }
+  if (!window.confirm("Acrescentar os três jantares novos, a receita de hambúrguer e as opções de cuscuz que estiverem faltando?")) return "";
+
+  const savedFoods = await listFoodCatalog(true);
+  const missingFoods = catalog.filter(food => !savedFoods.some(saved => saved.id === food.id));
+  if (missingFoods.length) await saveFoodCatalog([...savedFoods, ...missingFoods]);
+  const recipes = await listRecipes(true);
+  if (!recipes.some(saved => saved.id === recipe.id)) {
+    await AsyncStorage.setItem(RECIPES_KEY, JSON.stringify([...recipes, recipe]));
+  }
+  const meals = plan.meals.map(meal => {
+    const missing = additions.filter(({ slot, option }) =>
+      meal.id === v3Id + "-" + slot && !meal.options.some(existing => existing.id === option.id));
+    return missing.length ? { ...meal, options: [...meal.options, ...missing.map(item => item.option)] } : meal;
+  });
+  await updatePlan({ ...plan, updatedAt: new Date().toISOString(), meals });
+  if (getCloudStatus().authenticated) {
+    try { await syncCloudNow(); } catch { return "Jantares e cuscuz salvos neste aparelho. Sincronização pendente."; }
+    if (getCloudStatus().phase !== "synced") return "Jantares e cuscuz salvos neste aparelho. Sincronização pendente.";
+  }
+  return "Jantares e cuscuz atualizados no v3.";
 }
